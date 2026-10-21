@@ -1,6 +1,7 @@
 module Route.Index exposing (ActionData, Data, Model, Msg, route)
 
 import BackendTask exposing (BackendTask)
+import BackendTask.Time
 import Cloudinary
 import DateFormat
 import Effect exposing (Effect)
@@ -19,17 +20,19 @@ import Shared
 import Signup
 import Svg exposing (path, svg)
 import Svg.Attributes as SvgAttr
+import Task
 import Time
 import TimeZone
 import View exposing (View)
 
 
 type alias Model =
-    {}
+    { now : Maybe Time.Posix
+    }
 
 
 type Msg
-    = NoOp
+    = GotCurrentTime Time.Posix
 
 
 type alias RouteParams =
@@ -38,6 +41,7 @@ type alias RouteParams =
 
 type alias Data =
     { events : List Event
+    , builtAt : Time.Posix
     }
 
 
@@ -64,8 +68,8 @@ init :
     -> Shared.Model
     -> ( Model, Effect Msg )
 init app shared =
-    ( {}
-    , Effect.none
+    ( { now = Nothing }
+    , Effect.fromCmd (Task.perform GotCurrentTime Time.now)
     )
 
 
@@ -77,8 +81,8 @@ update :
     -> ( Model, Effect Msg )
 update app shared msg model =
     case msg of
-        NoOp ->
-            ( model, Effect.none )
+        GotCurrentTime now ->
+            ( { model | now = Just now }, Effect.none )
 
 
 data : BackendTask FatalError Data
@@ -86,6 +90,7 @@ data =
     BackendTask.succeed Data
         |> BackendTask.andMap
             Event.getEvents
+        |> BackendTask.andMap BackendTask.Time.now
 
 
 head :
@@ -114,6 +119,11 @@ view :
     -> Model
     -> View (PagesMsg Msg)
 view app shared model =
+    let
+        -- The page is pre-rendered, so filter with the build time first and then with the visitor's clock
+        upcomingEvents =
+            Event.upcoming (Maybe.withDefault app.data.builtAt model.now) app.data.events
+    in
     { title = "Dillon Kearns - Santa Barbara Jazz Pianist"
     , body =
         [ Html.div
@@ -144,7 +154,7 @@ view app shared model =
                                 ]
                                 (socialIcons False)
                             ]
-                        , nextEventBanner app.data.events (TimeZone.america__los_angeles ())
+                        , nextEventBanner upcomingEvents (TimeZone.america__los_angeles ())
                         , Html.h1
                             [ Attr.class "mt-12 text-5xl font-semibold tracking-tight text-pretty text-gray-900 sm:mt-10 sm:text-7xl"
                             ]
@@ -187,7 +197,7 @@ view app shared model =
             ]
         , Html.div [ Attr.class "mt-8" ] [ Signup.view { firstName = Nothing, email = Nothing } ]
         , videoSection
-        , eventsSection app.data.events (TimeZone.america__los_angeles ())
+        , eventsSection upcomingEvents (TimeZone.america__los_angeles ())
         , Footer.footer True
         ]
     }
@@ -245,21 +255,25 @@ videoSection =
 
 eventsSection : List Event -> Time.Zone -> Html msg
 eventsSection events zone =
-    div
-        [ Attr.class "mx-auto mt-32 max-w-7xl px-6 sm:mt-56 lg:px-8" ]
-        [ div
-            [ Attr.class "mx-auto max-w-2xl lg:text-center" ]
-            [ h2
-                [ Attr.class "text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl"
-                , Attr.id "upcoming-shows"
+    if List.isEmpty events then
+        text ""
+
+    else
+        div
+            [ Attr.class "mx-auto mt-32 max-w-7xl px-6 sm:mt-56 lg:px-8" ]
+            [ div
+                [ Attr.class "mx-auto max-w-2xl lg:text-center" ]
+                [ h2
+                    [ Attr.class "text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl"
+                    , Attr.id "upcoming-shows"
+                    ]
+                    [ text "Upcoming Shows" ]
                 ]
-                [ text "Upcoming Shows" ]
+            , div
+                [ Attr.class "mx-auto mt-8 max-w-2xl sm:mt-20 lg:mt-12 lg:max-w-none" ]
+                [ eventsView events zone
+                ]
             ]
-        , div
-            [ Attr.class "mx-auto mt-8 max-w-2xl sm:mt-20 lg:mt-12 lg:max-w-none" ]
-            [ eventsView events zone
-            ]
-        ]
 
 
 eventView : Time.Zone -> Event -> Html msg

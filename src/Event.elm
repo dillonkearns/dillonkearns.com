@@ -1,4 +1,4 @@
-module Event exposing (Event, Venue, addToGoogleCalendarUrl, getEvents, googleMapsUrl)
+module Event exposing (Event, Venue, addToGoogleCalendarUrl, getEvents, googleMapsUrl, upcoming)
 
 import BackendTask exposing (BackendTask)
 import BackendTask.Env
@@ -78,6 +78,22 @@ addToGoogleCalendarUrl zone event =
         ++ "&location="
         ++ Url.percentEncode event.location.googleMapsNameWithAddress
         ++ detailsParam
+
+
+upcoming : Posix -> List Event -> List Event
+upcoming now =
+    List.filter (\event -> Time.posixToMillis (endsAt event) > Time.posixToMillis now)
+
+
+endsAt : Event -> Posix
+endsAt event =
+    case event.dateTimeEnd of
+        Just endTime ->
+            endTime
+
+        Nothing ->
+            -- TBD times only know the day, so keep the show listed for a full day after its start
+            Time.millisToPosix (Time.posixToMillis event.dateTimeStart + (24 * 60 * 60 * 1000))
 
 
 eventsDecoder : Decoder (List Event)

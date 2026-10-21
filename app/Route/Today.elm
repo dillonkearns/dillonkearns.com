@@ -9,6 +9,7 @@ module Route.Today exposing (Model, Msg, RouteParams, route, Data, ActionData)
 import BackendTask
 import BackendTask.Env
 import BackendTask.Http
+import BackendTask.Time
 import DateFormat
 import Effect
 import Event
@@ -33,11 +34,14 @@ import View
 
 
 type alias Model =
-    { zone : Time.Zone }
+    { zone : Time.Zone
+    , now : Maybe Time.Posix
+    }
 
 
 type Msg
     = GotTimezone Time.Zone
+    | GotCurrentTime Time.Posix
 
 
 type alias RouteParams =
@@ -61,8 +65,11 @@ init :
     -> Shared.Model
     -> ( Model, Effect.Effect Msg )
 init app shared =
-    ( { zone = Time.utc }
-    , Effect.fromCmd (Time.here |> Task.perform GotTimezone)
+    ( { zone = Time.utc, now = Nothing }
+    , Effect.batch
+        [ Effect.fromCmd (Time.here |> Task.perform GotTimezone)
+        , Effect.fromCmd (Time.now |> Task.perform GotCurrentTime)
+        ]
     )
 
 
@@ -76,6 +83,9 @@ update app shared msg model =
     case msg of
         GotTimezone zone ->
             ( { model | zone = zone }, Effect.none )
+
+        GotCurrentTime now ->
+            ( { model | now = Just now }, Effect.none )
 
 
 subscriptions : RouteParams -> UrlPath.UrlPath -> Shared.Model -> Model -> Sub Msg
@@ -96,12 +106,12 @@ type alias ActionData =
 
 data : BackendTask.BackendTask FatalError.FatalError Data
 data =
-    Event.getEvents
+    BackendTask.map2 Tuple.pair Event.getEvents BackendTask.Time.now
         |> BackendTask.andThen
-            (\events ->
+            (\( events, builtAt ) ->
                 let
                     todayEvent =
-                        findTodayEvent events
+                        findTodayEvent builtAt events
                 in
                 case todayEvent of
                     Just event ->
@@ -168,7 +178,8 @@ view :
 view app shared model =
     { title = "Meet the Band"
     , body =
-        case app.data.todayEvent of
+        -- The page is pre-rendered, so also drop the event once it has ended by the visitor's clock
+        case app.data.todayEvent |> Maybe.andThen (stillUpcoming model.now) of
             Just event ->
                 [ viewLineup model.zone event app.data.band app.data.musicians
                 , Signup.view { firstName = Nothing, email = Nothing }
@@ -495,9 +506,19 @@ websiteIcon =
         ]
 
 
-findTodayEvent : List Event.Event -> Maybe Event.Event
-findTodayEvent events =
-    List.head events
+findTodayEvent : Time.Posix -> List Event.Event -> Maybe Event.Event
+findTodayEvent now events =
+    List.head (Event.upcoming now events)
+
+
+stillUpcoming : Maybe Time.Posix -> Event.Event -> Maybe Event.Event
+stillUpcoming maybeNow event =
+    case maybeNow of
+        Just now ->
+            List.head (Event.upcoming now [ event ])
+
+        Nothing ->
+            Just event
 
 
 getBand : String -> BackendTask.BackendTask FatalError.FatalError Band
