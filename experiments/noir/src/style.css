@@ -315,6 +315,50 @@ h3 {
   color: var(--dim);
 }
 
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem 2rem;
+}
+
+.ending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.5rem;
+}
+
+.ending button {
+  position: relative;
+  z-index: 3; /* stays clickable in front of the scene */
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--dim);
+  cursor: pointer;
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 0.3em;
+  transition: color 0.3s var(--ease), text-decoration-color 0.3s var(--ease);
+}
+
+.ending button:hover {
+  color: var(--warm);
+}
+
+.ending button[aria-pressed="true"] {
+  color: var(--paper);
+  text-decoration-color: currentColor;
+}
+
+/* With the keys ending the page simply stops at the footer. */
+[data-ending="keys"] .room {
+  display: none;
+}
+
 /* Past the footer the page is empty: this stretch only gives the camera room to pull back. */
 .room {
   position: relative;

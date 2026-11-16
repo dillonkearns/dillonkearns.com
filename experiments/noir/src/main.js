@@ -4,6 +4,7 @@ import "./style.css";
 import { createScene } from "./scene.js";
 import { createSynth } from "./audio.js";
 import { demoPerformance } from "./performance.js";
+import { chooseEnding, roomProgress } from "./ending.js";
 
 const performance_ = demoPerformance();
 const canvas = document.getElementById("scene");
@@ -19,6 +20,32 @@ try {
   // No WebGL: the page still works, with the photo standing in for the scene.
   document.documentElement.classList.add("no-webgl");
   console.warn("3D scene unavailable:", error);
+}
+
+// The footer lets the visitor pick how the page ends; the choice sticks between visits.
+const endingButtons = [...document.querySelectorAll("[data-ending-choice]")];
+let saved = null;
+try {
+  saved = localStorage.getItem("noir-ending");
+} catch {}
+let ending = chooseEnding(location.search, saved);
+
+function showEnding() {
+  document.documentElement.dataset.ending = ending;
+  for (const button of endingButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.endingChoice === ending));
+  }
+}
+showEnding();
+
+for (const button of endingButtons) {
+  button.addEventListener("click", () => {
+    ending = button.dataset.endingChoice;
+    try {
+      localStorage.setItem("noir-ending", ending);
+    } catch {}
+    showEnding();
+  });
 }
 
 let synth = null;
@@ -70,10 +97,15 @@ function tick(nowMs) {
     }
   }
 
-  // The last stretch of the page, past the footer, pulls the camera back to show the whole room.
-  const roomStart = finale.offsetTop - window.innerHeight * 0.55;
-  const roomEnd = document.documentElement.scrollHeight - window.innerHeight;
-  stage.setScroll(window.scrollY / (window.innerHeight * 0.85), (window.scrollY - roomStart) / Math.max(1, roomEnd - roomStart));
+  // With the room ending, the last stretch of the page pulls the camera back to show the whole room.
+  const pullBack = roomProgress({
+    ending,
+    scrollY: window.scrollY,
+    viewport: window.innerHeight,
+    roomTop: finale.offsetTop,
+    pageHeight: document.documentElement.scrollHeight,
+  });
+  stage.setScroll(window.scrollY / (window.innerHeight * 0.85), pullBack);
   stage.frame(now, dt, !reducedMotion.matches);
   requestAnimationFrame(tick);
 }
