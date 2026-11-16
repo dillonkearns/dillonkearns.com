@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { armGeometry, buildGrand } from "./grand.js";
 
 // Units: one white key is 1 wide. The keys' back edge sits on z = 0 (the fallboard) and they reach toward +z.
 const FIRST_MIDI = 21; // A0
@@ -99,10 +101,12 @@ export function createScene(canvas) {
   rail.position.set(midX, -0.95, WHITE_LENGTH + 0.95);
   rail.castShadow = rail.receiveShadow = true;
 
-  const cheekGeometry = new RoundedBoxGeometry(3, 2.6, WHITE_LENGTH + 1.8, 3, 0.25);
+  const RIM_TOP = 4.6; // top of the case, above the keys
+  const RIM_HEIGHT = 12.5;
+  const cheekGeometry = armGeometry(RIM_TOP, RIM_TOP - RIM_HEIGHT);
   const cheeks = [leftEdge - 1.56, rightEdge + 1.56].map((x) => {
     const cheek = new THREE.Mesh(cheekGeometry, lacquer);
-    cheek.position.set(x, 0.1, (WHITE_LENGTH + 1.7) / 2);
+    cheek.position.set(x, 0, 0);
     cheek.castShadow = cheek.receiveShadow = true;
     return cheek;
   });
@@ -128,50 +132,14 @@ export function createScene(canvas) {
     return mesh;
   };
 
-  const grandLacquer = roomMaterial({ color: 0x0a0d13, roughness: 0.16, metalness: 0.2 });
-  const xl = leftEdge - 3.1;
-  const xr = rightEdge + 3.1;
-  const outline = new THREE.Shape(); // the case seen from above: straight bass side, round tail, curved treble side
-  outline.moveTo(xl, 0);
-  outline.lineTo(xl, 76);
-  outline.quadraticCurveTo(xl, 88, xl + 11, 88);
-  outline.quadraticCurveTo(xl + 23, 88, xl + 25, 74);
-  outline.bezierCurveTo(xl + 28, 50, xr, 52, xr, 28);
-  outline.lineTo(xr, 0);
-  outline.closePath();
-  const RIM_TOP = 4.6;
-  const RIM_HEIGHT = 12.5;
-
-  const caseGeometry = new THREE.ExtrudeGeometry(outline, { depth: RIM_HEIGHT, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.25, bevelSegments: 2, curveSegments: 24 });
-  caseGeometry.rotateX(-Math.PI / 2);
-  place(caseGeometry, grandLacquer, 0, RIM_TOP - RIM_HEIGHT, 0);
-
-  const plateGeometry = new THREE.ShapeGeometry(outline, 24); // the gold iron plate you see under the lid
-  plateGeometry.rotateX(-Math.PI / 2);
-  const plate = place(plateGeometry, roomMaterial({ color: 0x8c6a33, roughness: 0.45, metalness: 0.85 }), 0, RIM_TOP + 0.3, 0, false);
-  plate.scale.set(0.95, 1, 0.95);
-  plate.position.x = midX * 0.05;
-
-  const lidGeometry = new THREE.ExtrudeGeometry(outline, { depth: 0.7, bevelEnabled: false, curveSegments: 24 });
-  lidGeometry.rotateX(-Math.PI / 2);
-  lidGeometry.translate(-xl, 0, 0); // hinge along the bass side
-  const lid = place(lidGeometry, grandLacquer, xl, RIM_TOP + 0.45, 0);
-  lid.rotation.z = 0.62;
-  const prop = place(new THREE.CylinderGeometry(0.22, 0.22, 27, 8), grandLacquer, xr - 5, RIM_TOP + 12.5, -20);
-  prop.rotation.z = 0.32;
-
-  place(new THREE.BoxGeometry(xr - xl, 6.4, 8.6), grandLacquer, midX, -4.3, 4.3); // key bed under the keys
-  const desk = place(new THREE.BoxGeometry(27, 9, 0.5), grandLacquer, midX, RIM_TOP + 4.6, -5);
-  desk.rotation.x = -0.28;
-  const legGeometry = new THREE.CylinderGeometry(2, 1.1, RIM_TOP - RIM_HEIGHT - FLOOR, 12);
-  for (const [x, z] of [[xl + 4, -3], [xr - 4, -3], [xl + 12, -80]]) {
-    place(legGeometry, grandLacquer, x, (RIM_TOP - RIM_HEIGHT + FLOOR) / 2, z);
-  }
-  place(new THREE.BoxGeometry(5, 21, 1.6), grandLacquer, midX, FLOOR + 12.5, -3.5); // pedal lyre
-  place(new RoundedBoxGeometry(24, 2.2, 10, 3, 0.6), roomMaterial({ color: 0x0c0f15, roughness: 0.6 }), midX, FLOOR + 20, 20); // bench
-  for (const [x, z] of [[-11, 16], [11, 16], [-11, 24], [11, 24]]) {
-    place(new THREE.BoxGeometry(1.2, 19, 1.2), grandLacquer, midX + x, FLOOR + 9.5, z);
-  }
+  const fade = (material) => {
+    material.transparent = true;
+    material.opacity = 0;
+    roomParts.push(material);
+    return material;
+  };
+  const reflections = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  buildGrand({ group: room, fade, envMap: reflections, xl: leftEdge - 3.1, xr: rightEdge + 3.1, rimTop: RIM_TOP, rimHeight: RIM_HEIGHT, floor: FLOOR });
 
   const floorMaterial = roomMaterial({ color: 0x141922, roughness: 0.38, metalness: 0.1 });
   const floor = place(new THREE.PlaneGeometry(900, 900), floorMaterial, 0, FLOOR, -40, false);
