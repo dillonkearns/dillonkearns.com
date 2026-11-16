@@ -37,6 +37,7 @@ The music itself is the evidence. The site should let a visitor hear and see Dil
 - Name: Dillon Kearns, jazz pianist, Santa Barbara.
 - Noir is the direction Dillon named for the 3D experiment ("Noir inspiration, piano keys moving"). Soir Noir's site is a taste reference, not something to match.
 - 3D should be tasteful: impressive without upstaging the music.
+- The pairing is art with art: the visuals should stand as a piece of their own beside the music, the way an artist's work is shown behind a concert pianist. Minimal and abstract over literal: keys, light, the instrument's mechanism. No scene-setting props (Dillon tried a grand piano in a bar and found it on the nose and cheap).
 
 ## Evidence on Hand
 

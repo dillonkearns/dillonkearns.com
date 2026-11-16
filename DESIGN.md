@@ -1,6 +1,6 @@
 ---
 name: Dillon Kearns, noir player piano
-description: A piano playing by itself in a dark room; cold blinds-light, amber only where a note sounds.
+description: A piano playing by itself in a dark room; cold blinds-light across the keys, nothing else.
 colors:
   ink: "#05080d"
   paper: "#e9eef5"
@@ -12,8 +12,6 @@ colors:
   scene-ivory: "#e8e6df"
   scene-ebony: "#0b0c0f"
   scene-lacquer: "#0a0e15"
-  scene-note-glow: "#ffa64d"
-  scene-note-smoke: "#ff9a45"
 typography:
   display:
     fontFamily: "Sofia Sans Extra Condensed Variable, Arial Narrow, sans-serif"
@@ -90,7 +88,7 @@ components:
 
 **Creative North Star: "The Player Piano in the Dark Room"**
 
-The page is a room with the lights off and a piano playing by itself. One hard, cold light comes through window blinds and falls in diagonal slats across the keys; everything else is blue-black. The only warmth anywhere is a note sounding: the struck key glows tungsten-amber and a soft breath of warm smoke lifts off it and is gone. (An earlier version sent bars of light up the fallboard like a piano roll; Dillon rejected that as a tutorial-video gimmick. Do not bring it back.) Type is tall, extra-condensed, uppercase, paper white, set like a record sleeve against the dark side of the frame.
+The page is a room with the lights off and a piano playing by itself. One hard, cold light comes through window blinds and falls in diagonal slats across the keys; everything else is blue-black. The keys moving in that light are the whole effect. (Earlier versions sent bars of light up the fallboard like a piano roll, made sounding keys glow amber with a puff of warm smoke, and ended on a grand piano in a bar. Dillon rejected all three: the first two as tutorial-video gimmicks, the bar as too on the nose. Do not bring them back. The standard is art paired with art: a visual piece that could hang behind a performance, not an illustration of one.) Type is tall, extra-condensed, uppercase, paper white, set like a record sleeve against the dark side of the frame.
 
 The scene is not a backdrop. It is a fixed full-window canvas layered over the page, so the keyboard passes in front of the content like an object in the room. On scroll the camera eases from a low diagonal look down the keyboard to a flat frontal band of keys pinned along the bottom of the window, and the casework fades away so only the keys and their light remain under the reading.
 
@@ -109,7 +107,7 @@ The interface recedes. There are no cards, no filled buttons, no panels: text si
 A near-monochrome cold palette with a single warm note.
 
 ### Primary
-- **Tungsten Amber** (`warm`): the only warm color in the interface. Hover and pressed color for every link and for the Listen control, the focus outline, the text selection ground, the caret, and the underline that draws in under the contact email. In the scene the same idea appears as two material values: **Note Glow** (`scene-note-glow`), the emissive color of a sounding key and of the point light it spills, and **Note Smoke** (`scene-note-smoke`), the faint additive amber of the smoke that lifts off a sounding key.
+- **Tungsten Amber** (`warm`): the only warm color in the interface. Hover and pressed color for every link and for the Listen control, the focus outline, the text selection ground, the caret, and the underline that draws in under the contact email. It does not appear in the scene.
 
 ### Neutral
 - **Film-Stock Ink** (`ink`): the page ground, the browser theme color, the scene's fog color, and the text color on an amber selection. Blue-black, never pure black.
@@ -179,13 +177,13 @@ Inside the scene: one shadow-casting cold spotlight through a blinds pattern (20
 - **Sound** only ever starts from the Listen control.
 
 ### Named Rules
-**The Light Is the Performance Rule.** Scene light changes only for a reason in the music: a key glows and a bar rises when a note is played, in proportion to how hard it was struck. No ambient pulsing, no decorative glow.
+**The Light Is the Performance Rule.** Scene light changes only for a reason in the music: a key (and, when shown, its hammer, damper and string) moves when a note is played. No glow on notes, no ambient pulsing.
 
 **The Proof Stays in Front Rule.** The scene may pass over ordinary page content, but evidence of the playing (the video clip) and the opening name block are always stacked above it.
 
 ## Shapes
 
-Square and hairline. No element in the interface has a corner radius, a filled background or a border box. Structure is drawn with 1px rules in the hairline color and 1px underlines. The clip is a plain 9:16 rectangle. The only curves are the 22px outlined circle of the Listen icon and the softly rounded edges of the 3D keys and casework. Light in the scene is soft-edged smoke and glow, never drawn shapes.
+Square and hairline. No element in the interface has a corner radius, a filled background or a border box. Structure is drawn with 1px rules in the hairline color and 1px underlines. The clip is a plain 9:16 rectangle. The only curves are the 22px outlined circle of the Listen icon and the softly rounded edges of the 3D keys and casework. Light in the scene is the window light and the haze it catches, never drawn shapes.
 
 ## Components
 
@@ -216,7 +214,7 @@ Quiet and literal: a word with a small outlined mark, not a button shape.
 - 1px amber outline offset 0.35em on any focused control.
 
 ### The keyboard (signature)
-A full 88-key piano. Opening shot: low diagonal view with fallboard, key slip and cheeks in black lacquer. After scroll: a frontal band roughly 22 to 52 keys wide (15 on portrait screens) along the bottom of the window, casework gone. A played key dips at its back pivot, glows amber, and a small soft puff of warm smoke swells above it, drifts up and fades within a couple of seconds. Cold smoke hangs in the window light in the opening shot. Past the footer, a last stretch of scroll pulls the camera back to the whole grand piano in an empty bar: blinds light striped across the floor and wall, lid open on the gold plate, a bench, candle tables, a bar along the back wall.
+A full 88-key piano. Opening shot: low diagonal view with fallboard, key slip and cheeks in black lacquer. After scroll: a frontal band roughly 22 to 52 keys wide (15 on portrait screens) along the bottom of the window, casework gone. A played key dips at its back pivot; nothing else marks the note. Solid black sits under and behind the keys so the page never shows through the gaps, and all page content, the clip included, passes behind them. Cold smoke hangs in the window light in the opening shot. The page ends at the footer with the keys still along the bottom. An optional view, off by default, shows the hammers, dampers and strings behind the keys. While experimenting, a style panel (development, or `?panel`) changes the light, atmosphere, key material and opening camera; `src/style.js` holds the defaults.
 
 ## Do's and Don'ts
 

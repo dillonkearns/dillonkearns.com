@@ -80,7 +80,7 @@ a:hover {
   inset: 0;
   z-index: 4;
   pointer-events: none;
-  opacity: 0.07;
+  opacity: var(--grain, 0.07);
   mix-blend-mode: screen;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -96,6 +96,16 @@ a:hover {
   grid-template-columns: 1fr auto;
   align-items: start;
   gap: 2rem;
+}
+
+/* With the hammers and strings showing, the corner behind the name is darkened so the words stay readable. */
+[data-action] .hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 62% 78% at 0% 22%, rgb(5 8 13 / 0.92) 35%, rgb(5 8 13 / 0) 100%);
 }
 
 h1 {
@@ -132,7 +142,6 @@ h1 {
 
 .listen,
 .hero__links a,
-.room a,
 .links a,
 h3 {
   font-family: var(--display);
@@ -231,8 +240,6 @@ section p {
 
 .live__clip {
   justify-self: end;
-  position: relative;
-  z-index: 3; /* the clip is the proof: it stays in front of the scene */
   width: min(100%, calc(74svh * 9 / 16));
   aspect-ratio: 9 / 16;
   background: #0b1018;
@@ -315,68 +322,6 @@ h3 {
   color: var(--dim);
 }
 
-.foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem 2rem;
-}
-
-.ending {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 1.5rem;
-}
-
-.ending button {
-  position: relative;
-  z-index: 3; /* stays clickable in front of the scene */
-  min-height: 44px;
-  padding: 0;
-  background: none;
-  border: 0;
-  font: inherit;
-  color: var(--dim);
-  cursor: pointer;
-  text-decoration: underline 1px transparent;
-  text-underline-offset: 0.3em;
-  transition: color 0.3s var(--ease), text-decoration-color 0.3s var(--ease);
-}
-
-.ending button:hover {
-  color: var(--warm);
-}
-
-.ending button[aria-pressed="true"] {
-  color: var(--paper);
-  text-decoration-color: currentColor;
-}
-
-/* With the keys ending the page simply stops at the footer. */
-[data-ending="keys"] .room {
-  display: none;
-}
-
-/* Past the footer the page is empty: this stretch only gives the camera room to pull back. */
-.room {
-  position: relative;
-  z-index: 3;
-  height: 170vh;
-  padding: var(--gutter);
-  display: flex;
-  align-items: flex-end;
-  pointer-events: none;
-}
-
-.room a {
-  pointer-events: auto;
-  text-decoration: none;
-  padding: 0.6rem 0;
-  background: linear-gradient(currentColor, currentColor) 0 calc(100% - 0.35rem) / 100% 1px no-repeat;
-}
-
 /* ---- Phone ---- */
 
 @media (max-width: 720px) {
@@ -442,4 +387,14 @@ h3 {
   * {
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ---- The style panel, only shown while experimenting: bottom right, clear of the name and the nav ---- */
+
+.style-panel.lil-gui.autoPlace {
+  top: auto;
+  bottom: 0;
+  right: 12px;
+  z-index: 10;
+  max-height: 80vh;
 }

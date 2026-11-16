@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { armGeometry, buildGrand } from "./grand.js";
+import { buildAction } from "./action.js";
+import { DEFAULT_STYLE } from "./style.js";
 
 // Units: one white key is 1 wide. The keys' back edge sits on z = 0 (the fallboard) and they reach toward +z.
 const FIRST_MIDI = 21; // A0
@@ -10,11 +10,36 @@ const CENTER_WHITE = 27; // which white key sits at x = 0 (the G above middle C)
 const WHITE_LENGTH = 6.4;
 const BLACK_LENGTH = 4.1;
 const INK = 0x05080d;
-const WARM = new THREE.Color(0xffa64d);
-// Extra light on played notes. Both off for now: the keys moving in the window light carry it on their own.
-const NOTE_GLOW = false; // sounding keys glow amber and spill warm light on their neighbours
-const NOTE_SMOKE = false; // a puff of warm smoke lifts off each sounding key
 const BLACK_OFFSET = { 1: -0.1, 3: 0.1, 6: -0.14, 8: 0, 10: 0.14 };
+
+// What the keys are made of, by name. [white keys, black keys] as { color, roughness, metalness }.
+const KEY_LOOKS = {
+  ivory: [{ color: 0xe8e6df, roughness: 0.32, metalness: 0 }, { color: 0x0b0c0f, roughness: 0.22, metalness: 0.1 }],
+  bone: [{ color: 0xd6cfbf, roughness: 0.85, metalness: 0 }, { color: 0x15130f, roughness: 0.7, metalness: 0 }],
+  black: [{ color: 0x111319, roughness: 0.24, metalness: 0.15 }, { color: 0x050608, roughness: 0.18, metalness: 0.2 }],
+  reversed: [{ color: 0x0b0c0f, roughness: 0.22, metalness: 0.1 }, { color: 0xe8e6df, roughness: 0.32, metalness: 0 }],
+};
+
+// Opening shots, by name: where the camera sits, what it looks at, and how far the picture is slid aside
+// (as a share of the window) so the name has dark room to sit in. "tall" is for phones held upright.
+const SHOTS = {
+  threeQuarter: {
+    wide: { position: [-17.5, 8.2, 15.5], target: [0.5, 0.2, 2.4], shift: [0.2, 0.1] },
+    tall: { position: [-17, 12.5, 16], target: [-0.5, 0.4, 2], shift: [0, 0.2] },
+  },
+  downTheKeys: {
+    wide: { position: [-24.5, 3.1, 6.2], target: [4, -0.6, 2.4], shift: [0.1, 0.2] },
+    tall: { position: [-22, 4.2, 7], target: [2, -0.6, 2.4], shift: [0, 0.28] },
+  },
+  overhead: {
+    wide: { position: [0, 31, 4.2], target: [0, 0, 3.4], shift: [0, 0.3] },
+    tall: { position: [0, 30, 4.2], target: [0, 0, 3.4], shift: [0, 0.3] },
+  },
+  headOn: {
+    wide: { position: [4, 6.2, 20], target: [0, 0.4, 1], shift: [0, 0.26] },
+    tall: { position: [2, 7, 22], target: [0, 0.4, 1], shift: [0, 0.28] },
+  },
+};
 
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -27,7 +52,8 @@ export function createScene(canvas) {
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(INK, 0.011);
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 1200);
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 600);
+  let style = { ...DEFAULT_STYLE };
 
   // ---- The room's light -------------------------------------------------------------------------------------
   const sky = new THREE.HemisphereLight(0x6f8fc4, 0x020305, 0.22);
@@ -39,50 +65,67 @@ export function createScene(canvas) {
   windowLight.castShadow = true;
   windowLight.shadow.mapSize.set(2048, 2048);
   windowLight.shadow.camera.near = 8;
-  windowLight.shadow.camera.far = 420;
+  windowLight.shadow.camera.far = 220;
   windowLight.shadow.bias = -0.0004;
   windowLight.shadow.radius = 1.5;
-  windowLight.map = blindsTexture();
   scene.add(windowLight, windowLight.target);
 
   const rim = new THREE.DirectionalLight(0x7fa3e0, 0.35);
   rim.position.set(30, 8, -6);
   scene.add(rim);
 
-  // Warm spill from whichever keys are sounding.
-  const glow = new THREE.PointLight(WARM, 0, 9, 1.6);
-  glow.position.set(0, 1.4, 1.2);
-  scene.add(glow);
-
   // ---- The piano --------------------------------------------------------------------------------------------
   const whiteGeometry = new RoundedBoxGeometry(0.955, 1, WHITE_LENGTH, 3, 0.07);
   whiteGeometry.translate(0, -0.5, WHITE_LENGTH / 2);
   const blackGeometry = new RoundedBoxGeometry(0.56, 1, BLACK_LENGTH, 3, 0.09);
   blackGeometry.translate(0, 0, BLACK_LENGTH / 2);
-  const whiteMaterial = new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: 0.32, metalness: 0, emissive: WARM, emissiveIntensity: 0 });
-  const blackMaterial = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.22, metalness: 0.1, emissive: WARM, emissiveIntensity: 0 });
+  const whiteMaterial = new THREE.MeshStandardMaterial();
+  const blackMaterial = new THREE.MeshStandardMaterial();
 
-  const keys = new Map(); // midi -> { group, material, isBlack, x, press, glow, downUntil, vel }
+  // Outlines of the keys, for the drawn looks.
+  const outline = (width, length, lift) => {
+    const box = new THREE.BoxGeometry(width, 1, length);
+    box.translate(0, lift, length / 2);
+    return new THREE.EdgesGeometry(box);
+  };
+  const whiteOutline = outline(0.955, WHITE_LENGTH, -0.5);
+  const blackOutline = outline(0.56, BLACK_LENGTH, 0);
+  const lineMaterial = new THREE.LineBasicMaterial({ color: 0xe9eef5, transparent: true, opacity: 0.85 });
+
+  const keys = new Map(); // midi -> { group, isBlack, x, press, downUntil }
+  const outlines = new THREE.Group();
   let whiteIndex = 0;
   for (let midi = FIRST_MIDI; midi <= LAST_MIDI; midi++) {
     const pitchClass = midi % 12;
     const isBlack = pitchClass in BLACK_OFFSET;
     const x = isBlack ? whiteIndex - CENTER_WHITE + BLACK_OFFSET[pitchClass] : whiteIndex - CENTER_WHITE + 0.5;
-    const material = (isBlack ? blackMaterial : whiteMaterial).clone();
-    const mesh = new THREE.Mesh(isBlack ? blackGeometry : whiteGeometry, material);
+    const mesh = new THREE.Mesh(isBlack ? blackGeometry : whiteGeometry, isBlack ? blackMaterial : whiteMaterial);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    const lines = new THREE.LineSegments(isBlack ? blackOutline : whiteOutline, lineMaterial);
+    lines.visible = false;
     const group = new THREE.Group(); // pivots at the back of the key, like the real balance point
     group.position.set(x, 0, 0);
-    group.add(mesh);
+    group.add(mesh, lines);
     scene.add(group);
-    keys.set(midi, { group, material, isBlack, x, press: 0, glow: 0, downUntil: -1, vel: 0 });
+    keys.set(midi, { group, lines, isBlack, x, press: 0, downUntil: -1 });
     if (!isBlack) whiteIndex++;
   }
   const leftEdge = -CENTER_WHITE;
   const rightEdge = whiteIndex - CENTER_WHITE;
   const midX = (leftEdge + rightEdge) / 2;
   const span = rightEdge - leftEdge;
+
+  // Solid black under and between the keys, so nothing behind the piano shows through the gaps.
+  const underKeys = new THREE.Mesh(
+    new THREE.BoxGeometry(span - 0.06, 0.34, WHITE_LENGTH - 0.12),
+    new THREE.MeshBasicMaterial({ color: 0x020304 })
+  );
+  underKeys.position.set(midX, -0.83, WHITE_LENGTH / 2);
+  // And a low black wall along their back edge, as tall as the black keys, so the page can't show between those either.
+  const behindKeys = new THREE.Mesh(new THREE.BoxGeometry(span, 1.49, 0.1), underKeys.material);
+  behindKeys.position.set(midX, -0.255, -0.03);
+  scene.add(underKeys, behindKeys);
 
   const lacquer = new THREE.MeshStandardMaterial({ color: 0x0a0e15, roughness: 0.2, metalness: 0.15, transparent: true, emissive: 0x06090f, emissiveIntensity: 1 });
   const bedMaterial = new THREE.MeshStandardMaterial({ color: 0x06080c, roughness: 0.9, transparent: true, emissive: 0x05080d, emissiveIntensity: 1 });
@@ -101,90 +144,19 @@ export function createScene(canvas) {
   rail.position.set(midX, -0.95, WHITE_LENGTH + 0.95);
   rail.castShadow = rail.receiveShadow = true;
 
-  const RIM_TOP = 4.6; // top of the case, above the keys
-  const RIM_HEIGHT = 12.5;
-  const cheekGeometry = armGeometry(RIM_TOP, RIM_TOP - RIM_HEIGHT);
+  const cheekGeometry = new RoundedBoxGeometry(3, 6.6, WHITE_LENGTH + 1.8, 3, 0.25); // the blocks at each end of the keyboard
   const cheeks = [leftEdge - 1.56, rightEdge + 1.56].map((x) => {
     const cheek = new THREE.Mesh(cheekGeometry, lacquer);
-    cheek.position.set(x, 0, 0);
+    cheek.position.set(x, 1.3, (WHITE_LENGTH + 1.8) / 2 - 0.02);
     cheek.castShadow = cheek.receiveShadow = true;
     return cheek;
   });
   scene.add(fallboard, bed, rail, ...cheeks);
 
-  // ---- The room at the end of the page: the rest of the grand piano, in a bar after closing ---------------------
-  const FLOOR = -31; // the keys sit about 73cm off the floor
-  const roomParts = [];
-  const roomMaterial = (options) => {
-    const material = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0, ...options });
-    roomParts.push(material);
-    return material;
-  };
-  const room = new THREE.Group();
-  room.visible = false;
-  scene.add(room);
-  const place = (geometry, material, x, y, z, shadow = true) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = shadow;
-    mesh.receiveShadow = true;
-    room.add(mesh);
-    return mesh;
-  };
+  // The hammers and strings behind the keys. Built the first time they are switched on.
+  let action = null;
 
-  const fade = (material) => {
-    material.transparent = true;
-    material.opacity = 0;
-    roomParts.push(material);
-    return material;
-  };
-  const reflections = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-  buildGrand({ group: room, fade, envMap: reflections, xl: leftEdge - 3.1, xr: rightEdge + 3.1, rimTop: RIM_TOP, rimHeight: RIM_HEIGHT, floor: FLOOR });
-
-  const floorMaterial = roomMaterial({ color: 0x141922, roughness: 0.38, metalness: 0.1 });
-  const floor = place(new THREE.PlaneGeometry(900, 900), floorMaterial, 0, FLOOR, -40, false);
-  floor.rotation.x = -Math.PI / 2;
-  const wallMaterial = roomMaterial({ color: 0x0d1118, roughness: 0.85 });
-  place(new THREE.PlaneGeometry(900, 190), wallMaterial, 0, FLOOR + 95, -185, false);
-
-  // The bar along the back wall: counter, stools, bottles against a low amber light.
-  const barDark = roomMaterial({ color: 0x07090d, roughness: 0.5 });
-  const BAR_X = -245;
-  place(new THREE.BoxGeometry(150, 47, 12), barDark, BAR_X, FLOOR + 23.5, -140);
-  place(new THREE.BoxGeometry(154, 1.6, 16), roomMaterial({ color: 0x1a1410, roughness: 0.25, metalness: 0.3 }), BAR_X, FLOOR + 47.8, -139);
-  const shelfGlow = new THREE.MeshBasicMaterial({ color: 0xff9a45, transparent: true, opacity: 0, toneMapped: false, fog: false });
-  place(new THREE.PlaneGeometry(140, 30), shelfGlow, BAR_X, FLOOR + 72, -184, false);
-  place(new THREE.BoxGeometry(146, 1.4, 6), barDark, BAR_X, FLOOR + 57, -181);
-  for (let i = 0; i < 30; i++) {
-    const tall = 10 + ((i * 7) % 5) * 1.6;
-    place(new THREE.CylinderGeometry(0.7, 1.7, tall, 8), barDark, BAR_X - 66 + i * 4.55, FLOOR + 57.7 + tall / 2, -180.5, false);
-  }
-  for (let i = 0; i < 5; i++) {
-    const x = BAR_X - 52 + i * 26;
-    place(new THREE.CylinderGeometry(5.5, 5.5, 1.6, 20), barDark, x, FLOOR + 32, -124);
-    place(new THREE.CylinderGeometry(0.6, 0.6, 32, 8), barDark, x, FLOOR + 16, -124);
-    place(new THREE.CylinderGeometry(4.6, 4.6, 0.6, 20), barDark, x, FLOOR + 0.3, -124);
-  }
-  const barLight = new THREE.PointLight(0xff9a45, 0, 260, 1.4);
-  barLight.position.set(BAR_X + 10, FLOOR + 70, -160);
-  room.add(barLight);
-
-  // Two small tables with a candle each, between the piano and the bar.
-  const candles = [];
-  for (const [x, z] of [[-125, -75], [-95, 5]]) {
-    place(new THREE.CylinderGeometry(14, 14, 1.2, 28), barDark, x, FLOOR + 31, z);
-    place(new THREE.CylinderGeometry(1, 1, 31, 8), barDark, x, FLOOR + 15.5, z);
-    place(new THREE.CylinderGeometry(7, 7, 0.8, 20), barDark, x, FLOOR + 0.4, z);
-    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0, toneMapped: false, fog: false }));
-    flame.position.set(x, FLOOR + 33.4, z);
-    room.add(flame);
-    candles.push(flame);
-  }
-  const candleLight = new THREE.PointLight(0xffa050, 0, 60, 1.6);
-  candleLight.position.set(-95, FLOOR + 36, 5);
-  room.add(candleLight);
-
-  // ---- Smoke hanging in the window light, and a soft warm breath of it over whichever keys are sounding --------
+  // ---- Smoke hanging in the window light ----------------------------------------------------------------------
   const smokeTexture = smokeMap();
   const smoke = Array.from({ length: 7 }, (_, i) => {
     const sprite = new THREE.Sprite(
@@ -195,15 +167,6 @@ export function createScene(canvas) {
     scene.add(sprite);
     return { sprite, home: sprite.position.x, phase: i * 2.1 };
   });
-  const puffs = Array.from({ length: 28 }, () => {
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: smokeTexture, color: 0xff9a45, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })
-    );
-    sprite.visible = false;
-    scene.add(sprite);
-    return { sprite, start: -10, vel: 0, drift: 0 };
-  });
-  let nextPuff = 0;
 
   // ---- Dust in the window light -----------------------------------------------------------------------------
   const dustCount = 260;
@@ -221,14 +184,13 @@ export function createScene(canvas) {
   );
   scene.add(dust);
 
-  // ---- Camera: a low look down the keyboard, easing on scroll to a flat band of keys under the page ----------
+  // ---- Camera: the opening shot, easing on scroll to a flat band of keys under the page ------------------------
   const hero = { position: new THREE.Vector3(), target: new THREE.Vector3() };
   const band = { position: new THREE.Vector3(), target: new THREE.Vector3() };
-  const wide = { position: new THREE.Vector3(), target: new THREE.Vector3() }; // the whole room, at the very end
   let aspect = 1;
   let width = 1;
   let height = 1;
-  const shift = { x: 0, y: 0 }; // slides the opening shot aside so the name has dark room to sit in
+  const shift = { x: 0, y: 0 };
 
   function resize() {
     width = window.innerWidth;
@@ -239,17 +201,10 @@ export function createScene(canvas) {
     camera.updateProjectionMatrix();
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 
-    if (aspect >= 1) {
-      hero.position.set(-17.5, 8.2, 15.5);
-      hero.target.set(0.5, 0.2, 2.4);
-      shift.x = 0.2;
-      shift.y = 0.1;
-    } else {
-      shift.x = 0;
-      shift.y = 0.2;
-      hero.position.set(-17, 12.5, 16);
-      hero.target.set(-0.5, 0.4, 2);
-    }
+    const shot = SHOTS[style.camera][aspect >= 1 ? "wide" : "tall"];
+    hero.position.fromArray(shot.position);
+    hero.target.fromArray(shot.target);
+    [shift.x, shift.y] = shot.shift;
 
     // Band: face the keys almost head-on and pull back until a comfortable stretch of keyboard spans the screen.
     const keysAcross = aspect >= 1 ? Math.min(52, 22 + aspect * 9) : 15;
@@ -258,29 +213,57 @@ export function createScene(canvas) {
     const lift = aspect >= 1 ? 0.375 : 0.46; // how far above the keys the camera aims, which drops them to the window's bottom edge
     band.target.set(0, viewHeight * lift, 0);
     band.position.set(0, viewHeight * lift + distance * 0.2, distance);
+  }
 
-    wide.target.set(-22, -8, -42);
-    wide.position.set(88, 26, 92).sub(wide.target).multiplyScalar(Math.max(1.22, 0.8 / aspect)).add(wide.target);
+  // ---- Style: everything the panel can change ------------------------------------------------------------------
+  let patternKey = "";
+  function applyStyle(next) {
+    style = { ...DEFAULT_STYLE, ...next };
+
+    const key = [style.pattern, style.slats, style.softness].join("|");
+    if (key !== patternKey) {
+      windowLight.map?.dispose();
+      windowLight.map = lightPattern(style.pattern, style.slats, style.softness);
+      patternKey = key;
+    }
+    windowLight.map.rotation = style.patternAngle;
+    windowLight.color.set(style.lightColor);
+    windowLight.intensity = style.lightIntensity;
+    windowLight.angle = style.spread;
+    windowLight.penumbra = style.pattern === "plain" ? 0.7 : 0.12;
+    sky.intensity = style.ambient;
+    dust.visible = style.dust;
+
+    const drawn = style.render !== "lit";
+    const [white, black] = KEY_LOOKS[style.keys];
+    for (const [material, look] of [[whiteMaterial, white], [blackMaterial, black]]) {
+      material.color.set(style.render === "lines" ? 0x000000 : look.color);
+      material.roughness = style.render === "lines" ? 1 : look.roughness;
+      material.metalness = style.render === "lines" ? 0 : look.metalness;
+    }
+    for (const entry of keys.values()) entry.lines.visible = drawn;
+
+    if (style.action && !action) {
+      action = buildAction({ keys, leftEdge, rightEdge });
+      scene.add(action.group);
+    }
+    lightHome.target.set(1, 0, style.action ? -3 : 1.5); // reach back over the hammers when they are showing
+    resize();
   }
 
   const lookAt = new THREE.Vector3();
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
-  let travel = 0; // 0 = hero, 1 = band
+  let travel = 0; // 0 = opening shot, 1 = band
   let travelSmooth = 0;
-  let finale = 0; // 0 = band, 1 = the whole room
-  let finaleSmooth = 0;
   const lightHome = { position: new THREE.Vector3(), target: new THREE.Vector3(1, 0, 1.5) };
-  const lightRoom = { position: new THREE.Vector3(150, 125, 30), target: new THREE.Vector3(-30, FLOOR, -40) };
-  const scratch = new THREE.Vector3();
 
   function setPointer(x, y) {
     pointer.x = x;
     pointer.y = y;
   }
 
-  function setScroll(progress, end = 0) {
+  function setScroll(progress) {
     travel = THREE.MathUtils.clamp(progress, 0, 1);
-    finale = THREE.MathUtils.clamp(end, 0, 1);
   }
 
   // ---- Playing ----------------------------------------------------------------------------------------------
@@ -288,28 +271,13 @@ export function createScene(canvas) {
     const key = keys.get(midi);
     if (!key) return;
     key.downUntil = now + dur;
-    key.vel = vel;
-    key.glow = Math.max(key.glow, 0.35 + vel * 0.65);
-
-    if (!NOTE_SMOKE) return;
-    const puff = puffs[nextPuff];
-    nextPuff = (nextPuff + 1) % puffs.length;
-    puff.start = now;
-    puff.vel = vel;
-    puff.drift = (midi % 5) * 0.12 - 0.24;
-    puff.sprite.visible = true;
-    puff.sprite.position.set(key.x, 1.3, key.isBlack ? 1.2 : 2.2);
-    puff.sprite.material.rotation = midi * 0.9;
+    if (action && style.action) action.strike(midi, vel, now);
   }
 
   function holdStill(midis) {
     for (const midi of midis) {
       const key = keys.get(midi);
-      if (key) {
-        key.downUntil = Infinity;
-        key.vel = 0.6;
-        key.glow = 0.7;
-      }
+      if (key) key.downUntil = Infinity;
     }
   }
 
@@ -319,51 +287,22 @@ export function createScene(canvas) {
 
   function frame(now, dt, motion) {
     // Keys ease down fast and come back up a little slower.
-    let glowX = 0;
-    let glowWeight = 0;
     for (const key of keys.values()) {
       const down = now < key.downUntil;
-      const target = down ? 1 : 0;
-      key.press += (target - key.press) * (1 - Math.exp(-dt * (down ? 46 : 22)));
-      key.group.rotation.x = key.press * (key.isBlack ? 0.11 : 0.09);
-      if (!down) key.glow *= Math.exp(-dt * 2.6);
-      else key.glow = Math.max(0.25, key.glow * Math.exp(-dt * 0.5));
-      key.material.emissiveIntensity = NOTE_GLOW ? key.glow * (key.isBlack ? 0.55 : 0.5) : 0;
-      if (key.glow > 0.02) {
-        glowX += key.x * key.glow;
-        glowWeight += key.glow;
-      }
+      key.press += ((down ? 1 : 0) - key.press) * (1 - Math.exp(-dt * (down ? 46 : 22)));
+      key.group.rotation.x = key.press * (key.isBlack ? 0.11 : 0.09) * style.keyTravel;
     }
-    if (glowWeight > 0) glow.position.x += (glowX / glowWeight - glow.position.x) * (1 - Math.exp(-dt * 5));
-    glow.intensity += ((NOTE_GLOW ? Math.min(glowWeight, 3) * 1.1 : 0) - glow.intensity) * (1 - Math.exp(-dt * 8));
 
     travelSmooth += (travel - travelSmooth) * (1 - Math.exp(-dt * 7));
     const p = travelSmooth * travelSmooth * (3 - 2 * travelSmooth);
-    finaleSmooth += (finale - finaleSmooth) * (1 - Math.exp(-dt * 5));
-    const q = finaleSmooth * finaleSmooth * (3 - 2 * finaleSmooth);
 
-    // Warm smoke over the sounding keys: swells, drifts up a little, and is gone in a couple of seconds.
-    for (const puff of puffs) {
-      if (!puff.sprite.visible) continue;
-      const age = (now - puff.start) / 2.4;
-      if (age >= 1) {
-        puff.sprite.visible = false;
-        continue;
-      }
-      const size = 2.5 + age * 6.5;
-      puff.sprite.scale.set(size * 1.25, size, 1);
-      puff.sprite.position.y = 1.3 + age * 2.6;
-      puff.sprite.position.x += puff.drift * dt;
-      puff.sprite.material.opacity = (0.1 + puff.vel * 0.16) * Math.sin(Math.min(1, age * 5) * Math.PI * 0.5) * (1 - age) * (1 - age);
-    }
     for (const wisp of smoke) {
       wisp.sprite.position.x = wisp.home + Math.sin(now * 0.05 + wisp.phase) * 6;
       wisp.sprite.material.rotation += dt * 0.012;
-      wisp.sprite.material.opacity = (0.05 + 0.025 * Math.sin(now * 0.11 + wisp.phase)) * Math.max(1 - p, q);
+      wisp.sprite.material.opacity = (0.05 + 0.025 * Math.sin(now * 0.11 + wisp.phase)) * (1 - p) * style.haze;
     }
 
-    if (motion) {
-      lightHome.position.set(-20 + Math.sin(now * 0.09) * 5, 30, 24 + Math.cos(now * 0.07) * 2); // drifts, like traffic passing outside
+    if (motion && style.dust) {
       const positions = dustGeometry.attributes.position;
       for (let i = 0; i < dustCount; i++) {
         let y = positions.getY(i) + dt * (0.05 + (i % 7) * 0.012);
@@ -374,63 +313,89 @@ export function createScene(canvas) {
       positions.needsUpdate = true;
     }
 
-    if (!motion) lightHome.position.set(-20, 30, 24);
-    windowLight.position.lerpVectors(lightHome.position, lightRoom.position, q);
-    windowLight.target.position.lerpVectors(lightHome.target, lightRoom.target, q);
-    windowLight.angle = THREE.MathUtils.lerp(0.42, 0.62, q);
-    windowLight.intensity = THREE.MathUtils.lerp(5.6, 7.5, q);
-    sky.intensity = THREE.MathUtils.lerp(0.22, 0.55, q);
-    scene.fog.density = THREE.MathUtils.lerp(0.011, 0.0017, q);
+    if (motion && style.drift) lightHome.position.set(-20 + Math.sin(now * 0.09) * 5, 30, 24 + Math.cos(now * 0.07) * 2); // like traffic passing outside
+    else lightHome.position.set(-20, 30, 24);
+    windowLight.position.copy(lightHome.position);
+    windowLight.target.position.copy(lightHome.target);
 
-    // The casework belongs to the opening shot; over the page only the keys and their light remain,
-    // until the very end, when the whole instrument and its room come up around them.
-    backdrop.opacity = bedMaterial.opacity = 1 - p;
-    fallboard.visible = bed.visible = p < 0.995;
-    lacquer.opacity = Math.max(1 - p, q);
-    rail.visible = cheeks[0].visible = cheeks[1].visible = lacquer.opacity > 0.005;
-    room.visible = q > 0.005;
-    for (const material of roomParts) material.opacity = q;
-    shelfGlow.opacity = q * 0.75;
-    barLight.intensity = q * 900;
-    candleLight.intensity = q * (38 + Math.sin(now * 9) * 3 + Math.sin(now * 23) * 2);
-    for (const flame of candles) flame.material.opacity = q;
+    // The casework belongs to the opening shot; over the page only the keys and their light remain.
+    const showAction = Boolean(action && style.action);
+    backdrop.opacity = bedMaterial.opacity = lacquer.opacity = 1 - p;
+    fallboard.visible = !showAction && p < 0.995;
+    bed.visible = rail.visible = cheeks[0].visible = cheeks[1].visible = p < 0.995;
     dust.material.opacity = 0.35 * (1 - p);
+    if (action) {
+      action.setOpacity(showAction ? (style.actionOverPage ? 1 : 1 - p) : 0);
+      if (showAction) action.frame(now, dt);
+    }
 
     pointer.sx += (pointer.x - pointer.sx) * (1 - Math.exp(-dt * 3));
     pointer.sy += (pointer.y - pointer.sy) * (1 - Math.exp(-dt * 3));
-    camera.position.lerpVectors(hero.position, band.position, p).lerp(wide.position, q);
-    camera.position.x += pointer.sx * (1.1 * (1 - p) + 5 * q);
-    camera.position.y += pointer.sy * (-0.5 * (1 - p) - 2 * q);
-    lookAt.lerpVectors(hero.target, band.target, p).lerp(wide.target, q);
+    camera.position.lerpVectors(hero.position, band.position, p);
+    camera.position.x += pointer.sx * 1.1 * (1 - p);
+    camera.position.y += pointer.sy * -0.5 * (1 - p);
+    lookAt.lerpVectors(hero.target, band.target, p);
     camera.lookAt(lookAt);
     camera.setViewOffset(width, height, -shift.x * (1 - p) * width, -shift.y * (1 - p) * height, width, height);
 
     renderer.render(scene, camera);
   }
 
-  resize();
-  return { frame, resize, noteOn, holdStill, releaseAll, setScroll, setPointer, camera, hero, band };
+  applyStyle(style);
+  return { frame, resize, noteOn, holdStill, releaseAll, setScroll, setPointer, applyStyle, camera, hero, band };
 }
 
-// Light through window blinds: bright slats with soft edges, and the shadow of the pull cord.
-function blindsTexture() {
+// What the window light shines through, as a picture the light projects: white lets light through, black blocks it.
+function lightPattern(pattern, count, softness) {
   const size = 512;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const c = canvas.getContext("2d");
   c.fillStyle = "#000";
   c.fillRect(0, 0, size, size);
-  const slats = 20;
-  const pitch = size / slats;
-  c.filter = "blur(1px)";
+  c.filter = `blur(${softness}px)`;
   c.fillStyle = "#fff";
-  for (let i = 0; i < slats; i++) c.fillRect(-10, i * pitch + pitch * 0.22, size + 20, pitch * 0.56);
-  c.fillStyle = "#000";
-  c.fillRect(size * 0.69, 0, 4, size);
+
+  if (pattern === "blinds") {
+    // Bright slats with soft edges, and the shadow of the pull cord.
+    const pitch = size / count;
+    for (let i = 0; i < count; i++) c.fillRect(-10, i * pitch + pitch * 0.22, size + 20, pitch * 0.56);
+    c.fillStyle = "#000";
+    c.fillRect(size * 0.69, 0, 4, size);
+  } else if (pattern === "window") {
+    // A tall paned window: a bright rectangle crossed by its glazing bars.
+    const columns = Math.max(2, Math.round(count / 6));
+    const rows = Math.max(2, Math.round(count / 4));
+    const left = size * 0.22;
+    const top = size * 0.1;
+    const w = size * 0.56;
+    const h = size * 0.8;
+    c.fillRect(left, top, w, h);
+    c.fillStyle = "#000";
+    for (let i = 1; i < columns; i++) c.fillRect(left + (w * i) / columns - 5, top, 10, h);
+    for (let i = 1; i < rows; i++) c.fillRect(left, top + (h * i) / rows - 5, w, 10);
+  } else if (pattern === "slit") {
+    // One blade of light, as through a door left ajar.
+    const thickness = size * Math.min(0.3, 1.6 / count);
+    c.fillRect(-10, size / 2 - thickness / 2, size + 20, thickness);
+  } else if (pattern === "leaves") {
+    // Light through a tree outside: bright, broken up by overlapping leaf shadows.
+    c.fillRect(0, 0, size, size);
+    c.fillStyle = "#000";
+    let seed = 5;
+    const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let i = 0; i < count * 34; i++) {
+      c.beginPath();
+      c.ellipse(random() * size, random() * size, 5 + random() * 13, 3 + random() * 6, random() * Math.PI, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else {
+    c.fillRect(0, 0, size, size); // plain: a bare pool of light
+  }
+
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.center.set(0.5, 0.5);
-  texture.rotation = 0.5;
   return texture;
 }
 

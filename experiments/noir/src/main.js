@@ -4,13 +4,12 @@ import "./style.css";
 import { createScene } from "./scene.js";
 import { createSynth } from "./audio.js";
 import { demoPerformance } from "./performance.js";
-import { chooseEnding, roomProgress } from "./ending.js";
+import { loadStyle } from "./style.js";
 
 const performance_ = demoPerformance();
 const canvas = document.getElementById("scene");
 const listen = document.getElementById("listen");
 const listenLabel = listen.querySelector("[data-label]");
-const finale = document.getElementById("room");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let stage;
@@ -20,32 +19,6 @@ try {
   // No WebGL: the page still works, with the photo standing in for the scene.
   document.documentElement.classList.add("no-webgl");
   console.warn("3D scene unavailable:", error);
-}
-
-// The footer lets the visitor pick how the page ends; the choice sticks between visits.
-const endingButtons = [...document.querySelectorAll("[data-ending-choice]")];
-let saved = null;
-try {
-  saved = localStorage.getItem("noir-ending");
-} catch {}
-let ending = chooseEnding(location.search, saved);
-
-function showEnding() {
-  document.documentElement.dataset.ending = ending;
-  for (const button of endingButtons) {
-    button.setAttribute("aria-pressed", String(button.dataset.endingChoice === ending));
-  }
-}
-showEnding();
-
-for (const button of endingButtons) {
-  button.addEventListener("click", () => {
-    ending = button.dataset.endingChoice;
-    try {
-      localStorage.setItem("noir-ending", ending);
-    } catch {}
-    showEnding();
-  });
 }
 
 let synth = null;
@@ -97,15 +70,7 @@ function tick(nowMs) {
     }
   }
 
-  // With the room ending, the last stretch of the page pulls the camera back to show the whole room.
-  const pullBack = roomProgress({
-    ending,
-    scrollY: window.scrollY,
-    viewport: window.innerHeight,
-    roomTop: finale.offsetTop,
-    pageHeight: document.documentElement.scrollHeight,
-  });
-  stage.setScroll(window.scrollY / (window.innerHeight * 0.85), pullBack);
+  stage.setScroll(window.scrollY / (window.innerHeight * 0.85));
   stage.frame(now, dt, !reducedMotion.matches);
   requestAnimationFrame(tick);
 }
@@ -119,4 +84,23 @@ if (stage) {
   });
   requestAnimationFrame(tick);
   if (import.meta.env.DEV) window.__noir = stage;
+
+  // The look can be changed from a panel while we experiment: always in development, or with ?panel on the address.
+  let saved = null;
+  try {
+    saved = localStorage.getItem("noir-style");
+  } catch {}
+  const style = loadStyle(saved);
+  const applyStyle = () => {
+    stage.applyStyle(style);
+    document.documentElement.style.setProperty("--grain", style.grain);
+    document.documentElement.toggleAttribute("data-action", style.action);
+    try {
+      localStorage.setItem("noir-style", JSON.stringify(style));
+    } catch {}
+  };
+  applyStyle();
+  if (import.meta.env.DEV || new URLSearchParams(location.search).has("panel")) {
+    import("./panel.js").then(({ openPanel }) => openPanel(style, applyStyle));
+  }
 }
