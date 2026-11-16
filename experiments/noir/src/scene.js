@@ -9,6 +9,9 @@ const WHITE_LENGTH = 6.4;
 const BLACK_LENGTH = 4.1;
 const INK = 0x05080d;
 const WARM = new THREE.Color(0xffa64d);
+// Extra light on played notes. Both off for now: the keys moving in the window light carry it on their own.
+const NOTE_GLOW = false; // sounding keys glow amber and spill warm light on their neighbours
+const NOTE_SMOKE = false; // a puff of warm smoke lifts off each sounding key
 const BLACK_OFFSET = { 1: -0.1, 3: 0.1, 6: -0.14, 8: 0, 10: 0.14 };
 
 export function createScene(canvas) {
@@ -320,6 +323,7 @@ export function createScene(canvas) {
     key.vel = vel;
     key.glow = Math.max(key.glow, 0.35 + vel * 0.65);
 
+    if (!NOTE_SMOKE) return;
     const puff = puffs[nextPuff];
     nextPuff = (nextPuff + 1) % puffs.length;
     puff.start = now;
@@ -353,17 +357,17 @@ export function createScene(canvas) {
       const down = now < key.downUntil;
       const target = down ? 1 : 0;
       key.press += (target - key.press) * (1 - Math.exp(-dt * (down ? 46 : 22)));
-      key.group.rotation.x = key.press * (key.isBlack ? 0.1 : 0.078);
+      key.group.rotation.x = key.press * (key.isBlack ? 0.11 : 0.09);
       if (!down) key.glow *= Math.exp(-dt * 2.6);
       else key.glow = Math.max(0.25, key.glow * Math.exp(-dt * 0.5));
-      key.material.emissiveIntensity = key.glow * (key.isBlack ? 0.55 : 0.5);
+      key.material.emissiveIntensity = NOTE_GLOW ? key.glow * (key.isBlack ? 0.55 : 0.5) : 0;
       if (key.glow > 0.02) {
         glowX += key.x * key.glow;
         glowWeight += key.glow;
       }
     }
     if (glowWeight > 0) glow.position.x += (glowX / glowWeight - glow.position.x) * (1 - Math.exp(-dt * 5));
-    glow.intensity += (Math.min(glowWeight, 3) * 1.1 - glow.intensity) * (1 - Math.exp(-dt * 8));
+    glow.intensity += ((NOTE_GLOW ? Math.min(glowWeight, 3) * 1.1 : 0) - glow.intensity) * (1 - Math.exp(-dt * 8));
 
     travelSmooth += (travel - travelSmooth) * (1 - Math.exp(-dt * 7));
     const p = travelSmooth * travelSmooth * (3 - 2 * travelSmooth);
