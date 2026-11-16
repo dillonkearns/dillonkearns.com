@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#05080d" />
+    <title>Dillon Kearns, jazz pianist</title>
+    <meta name="description" content="Dillon Kearns is a jazz pianist in Santa Barbara. Listen, watch live clips, and get in touch." />
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="hero" id="top">
+      <div class="hero__name">
+        <h1>Dillon<br />Kearns</h1>
+        <p class="hero__role">Jazz pianist, Santa Barbara</p>
+
+        <div class="hero__listen">
+          <button id="listen" class="listen" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.25" />
+              <path class="listen__play" d="M10 7.75v8.5L16.5 12z" fill="currentColor" />
+              <g class="listen__bars" fill="currentColor">
+                <rect x="7.4" y="9" width="1.6" height="6" />
+                <rect x="11.2" y="6.5" width="1.6" height="11" />
+                <rect x="15" y="9.5" width="1.6" height="5" />
+              </g>
+            </svg>
+            <span data-label>Listen</span>
+          </button>
+          <p class="hero__note">Placeholder sketch, computer-generated. My own performances are going in next.</p>
+        </div>
+      </div>
+
+      <nav class="hero__links" aria-label="On this page">
+        <a href="#live">Live clips</a>
+        <a href="#contact">Get in touch</a>
+      </nav>
+    </header>
+
+    <main>
+      <section id="live" class="live">
+        <div class="live__text">
+          <h2>Live</h2>
+          <p>A clip from a recent gig. More on YouTube and Instagram.</p>
+          <ul class="links">
+            <li><a href="https://www.youtube.com/@DillonKearns" target="_blank" rel="noopener">YouTube</a></li>
+            <li><a href="https://instagram.com/dillonkearns" target="_blank" rel="noopener">Instagram</a></li>
+          </ul>
+        </div>
+        <div class="live__clip">
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/9wXe_-JZu5A"
+            title="Dillon Kearns playing live"
+            loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+          ></iframe>
+        </div>
+      </section>
+
+      <section id="contact" class="contact">
+        <h2>Let&rsquo;s play</h2>
+        <div class="contact__ways">
+          <div>
+            <h3>Musicians</h3>
+            <p>Sessions, subs, a new project, or just a tune sometime. Write me and tell me what you&rsquo;re working on.</p>
+          </div>
+          <div>
+            <h3>Booking</h3>
+            <p>Solo piano or a band for restaurants, wineries, bars and private events around Santa Barbara.</p>
+          </div>
+        </div>
+        <a class="contact__email" href="mailto:dillon@dillonkearns.com">dillon@dillonkearns.com</a>
+        <ul class="links">
+          <li><a href="https://dillonkearns.com/#upcoming-shows">Upcoming shows</a></li>
+          <li><a href="https://soirnoirjazz.com/" target="_blank" rel="noopener">Soir Noir, my band</a></li>
+          <li><a href="https://dillonkearns.com/#signup">Newsletter</a></li>
+        </ul>
+      </section>
+
+      <footer class="foot">
+        <p>&copy; 2026 Dillon Kearns</p>
+      </footer>
+    </main>
+
+    <div id="room" class="room">
+      <a href="#top">Back to top</a>
+    </div>
+  </body>
+</html>
