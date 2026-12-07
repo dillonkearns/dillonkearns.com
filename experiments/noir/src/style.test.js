@@ -1,11 +1,32 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_STYLE, loadStyle } from "./style.js";
+import { DEFAULT_STYLE, getStudy, loadStyle } from "./style.js";
 import { CHECK, hammerLift, stringLength } from "./motion.js";
+import { showerStrength } from "./rain.js";
 
 test("with nothing saved, the style is the default look", () => {
   assert.deepEqual(loadStyle(null), DEFAULT_STYLE);
   assert.deepEqual(loadStyle("not json"), DEFAULT_STYLE);
+});
+
+test("each art study reopens with its own complete starting look", () => {
+  for (const name of ["relief", "slit", "rain", "rain-slit", "nocturne"]) {
+    const proof = getStudy(name);
+    assert.deepEqual(loadStyle(JSON.stringify(proof)), proof);
+    proof.slats = 40;
+    assert.notEqual(getStudy(name).slats, 40);
+  }
+  assert.equal(getStudy("unknown"), null);
+});
+
+test("Nocturne keeps the original blinds and camera while the rain builds and clears", () => {
+  const { keys, reflection, aperture, rain, showers, ...room } = getStudy("nocturne");
+  assert.deepEqual({ ...DEFAULT_STYLE, ...room }, DEFAULT_STYLE);
+  assert.equal(keys, "aged");
+  assert.ok(reflection > 0 && aperture > 0 && rain > 0 && showers);
+  const weather = Array.from({ length: 120 }, (_, second) => showerStrength(second));
+  assert.ok(weather.every((value) => value >= 0 && value <= 1));
+  assert.ok(Math.min(...weather) < 0.2 && Math.max(...weather) > 0.9);
 });
 
 test("saved choices are kept and everything else stays default", () => {
@@ -38,4 +59,25 @@ test("strings get shorter all the way up the piano", () => {
   for (let midi = 22; midi <= 108; midi++) assert.ok(stringLength(midi) < stringLength(midi - 1));
   assert.ok(stringLength(108) > 0);
   assert.ok(stringLength(21) > stringLength(108) * 8);
+});
+
+test("the default look is the one Dillon settled on", () => {
+  const style = loadStyle(null);
+  assert.equal(style.lightColor, "#878787");
+  assert.equal(style.grain, 0.11);
+  assert.equal(style.dust, false);
+  assert.equal(style.haze, 0);
+  assert.equal(style.keys, "ivory");
+  assert.equal(style.action, false);
+});
+
+test("film options are saved and checked like the rest", () => {
+  const style = loadStyle(JSON.stringify({ frameRate: "24", halation: 0.4, vignette: 0.6, grainSpeed: 3, focusOffset: -2.6 }));
+  assert.equal(style.focusOffset, -2.6);
+  assert.equal(getStudy("nocturne").focusOffset, 0);
+  assert.equal(style.frameRate, "24");
+  assert.equal(style.halation, 0.4);
+  assert.equal(style.vignette, 0.6);
+  assert.equal(style.grainSpeed, 3);
+  assert.equal(loadStyle(JSON.stringify({ frameRate: "60" })).frameRate, "smooth");
 });

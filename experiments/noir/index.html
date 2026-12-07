@@ -10,7 +10,16 @@
   </head>
   <body>
     <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
     <div class="grain" aria-hidden="true"></div>
+    <!-- Highlight glow: a blurred copy of the bright parts of the scene, laid back over it. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="halation" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="blurred" />
+        <feColorMatrix id="halation-strength" in="blurred" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 0" result="glow" />
+        <feBlend in="SourceGraphic" in2="glow" mode="screen" />
+      </filter>
+    </svg>
 
     <header class="hero" id="top">
       <div class="hero__name">

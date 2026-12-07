@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { buildAction } from "./action.js";
+import { makeAgedMaterials } from "./aged.js";
+import { createLacquerReflection, createLens, resizeReflection } from "./optics.js";
+import { createWetWindow, showerStrength } from "./rain.js";
+import { makeReliefMaterials } from "./relief.js";
 import { DEFAULT_STYLE } from "./style.js";
 
 // Units: one white key is 1 wide. The keys' back edge sits on z = 0 (the fallboard) and they reach toward +z.
@@ -14,6 +18,7 @@ const BLACK_OFFSET = { 1: -0.1, 3: 0.1, 6: -0.14, 8: 0, 10: 0.14 };
 
 // What the keys are made of, by name. [white keys, black keys] as { color, roughness, metalness }.
 const KEY_LOOKS = {
+  aged: [{ color: 0xf2ebdc, roughness: 0.43, metalness: 0 }, { color: 0x15151a, roughness: 0.32, metalness: 0.1 }],
   ivory: [{ color: 0xe8e6df, roughness: 0.32, metalness: 0 }, { color: 0x0b0c0f, roughness: 0.22, metalness: 0.1 }],
   bone: [{ color: 0xd6cfbf, roughness: 0.85, metalness: 0 }, { color: 0x15130f, roughness: 0.7, metalness: 0 }],
   black: [{ color: 0x111319, roughness: 0.24, metalness: 0.15 }, { color: 0x050608, roughness: 0.18, metalness: 0.2 }],
@@ -23,9 +28,13 @@ const KEY_LOOKS = {
 // Opening shots, by name: where the camera sits, what it looks at, and how far the picture is slid aside
 // (as a share of the window) so the name has dark room to sit in. "tall" is for phones held upright.
 const SHOTS = {
+  highDiagonal: {
+    wide: { position: [-11, 16, 9], target: [2, 0, 2], shift: [0.22, 0.14] },
+    tall: { position: [-9, 17, 14], target: [0, 0, 2], shift: [0.04, 0.30], minCenterY: 620 },
+  },
   threeQuarter: {
     wide: { position: [-17.5, 8.2, 15.5], target: [0.5, 0.2, 2.4], shift: [0.2, 0.1] },
-    tall: { position: [-17, 12.5, 16], target: [-0.5, 0.4, 2], shift: [0, 0.2] },
+    tall: { position: [-17, 12.5, 16], target: [-0.5, 0.4, 2], shift: [0, 0.2], minCenterY: 525 },
   },
   downTheKeys: {
     wide: { position: [-24.5, 3.1, 6.2], target: [4, -0.6, 2.4], shift: [0.1, 0.2] },
@@ -81,6 +90,8 @@ export function createScene(canvas) {
   blackGeometry.translate(0, 0, BLACK_LENGTH / 2);
   const whiteMaterial = new THREE.MeshStandardMaterial();
   const blackMaterial = new THREE.MeshStandardMaterial();
+  let reliefMaterials;
+  let agedMaterials;
 
   // Outlines of the keys, for the drawn looks.
   const outline = (width, length, lift) => {
@@ -108,7 +119,7 @@ export function createScene(canvas) {
     group.position.set(x, 0, 0);
     group.add(mesh, lines);
     scene.add(group);
-    keys.set(midi, { group, lines, isBlack, x, press: 0, downUntil: -1 });
+    keys.set(midi, { group, mesh, lines, isBlack, x, press: 0, downUntil: -1 });
     if (!isBlack) whiteIndex++;
   }
   const leftEdge = -CENTER_WHITE;
@@ -132,6 +143,8 @@ export function createScene(canvas) {
 
   const backdrop = lacquer.clone();
   const fallboard = new THREE.Mesh(new THREE.PlaneGeometry(span + 60, 70), backdrop);
+  let reflection;
+  let lens;
   fallboard.position.set(midX, 33, -0.02);
   fallboard.receiveShadow = true;
 
@@ -197,6 +210,8 @@ export function createScene(canvas) {
     height = window.innerHeight;
     aspect = width / height;
     renderer.setSize(width, height, false);
+    if (lens) lens.resize(canvas.width, canvas.height);
+    if (reflection) resizeReflection(reflection, canvas.width, canvas.height);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -205,6 +220,8 @@ export function createScene(canvas) {
     hero.position.fromArray(shot.position);
     hero.target.fromArray(shot.target);
     [shift.x, shift.y] = shot.shift;
+    // Leave room for the name and Listen row above the keyboard on short phones.
+    if (shot.minCenterY) shift.y = Math.max(shift.y, shot.minCenterY / height - 0.5);
 
     // Band: face the keys almost head-on and pull back until a comfortable stretch of keyboard spans the screen.
     const keysAcross = aspect >= 1 ? Math.min(52, 22 + aspect * 9) : 15;
@@ -217,15 +234,19 @@ export function createScene(canvas) {
 
   // ---- Style: everything the panel can change ------------------------------------------------------------------
   let patternKey = "";
+  let pattern;
+  let wetWindow;
   function applyStyle(next) {
     style = { ...DEFAULT_STYLE, ...next };
 
     const key = [style.pattern, style.slats, style.softness].join("|");
     if (key !== patternKey) {
-      windowLight.map?.dispose();
-      windowLight.map = lightPattern(style.pattern, style.slats, style.softness);
+      pattern?.dispose();
+      pattern = lightPattern(style.pattern, style.slats, style.softness);
       patternKey = key;
     }
+    if (style.rain > 0 && !wetWindow) wetWindow = createWetWindow();
+    windowLight.map = style.rain > 0 ? wetWindow.texture : pattern;
     windowLight.map.rotation = style.patternAngle;
     windowLight.color.set(style.lightColor);
     windowLight.intensity = style.lightIntensity;
@@ -234,15 +255,31 @@ export function createScene(canvas) {
     sky.intensity = style.ambient;
     dust.visible = style.dust;
 
-    const drawn = style.render !== "lit";
+    const relief = style.render === "relief print";
+    if (relief && !reliefMaterials) reliefMaterials = makeReliefMaterials();
+    const aged = style.keys === "aged" && style.render !== "lines" && !relief;
+    if (aged && !agedMaterials) agedMaterials = makeAgedMaterials(WHITE_LENGTH, BLACK_LENGTH);
+    let surfaces = [whiteMaterial, blackMaterial];
+    if (aged) surfaces = agedMaterials;
+    if (relief) surfaces = reliefMaterials;
+    const [whiteSurface, blackSurface] = surfaces;
     const [white, black] = KEY_LOOKS[style.keys];
-    for (const [material, look] of [[whiteMaterial, white], [blackMaterial, black]]) {
+    for (const [material, look] of [[whiteSurface, white], [blackSurface, black]]) {
       material.color.set(style.render === "lines" ? 0x000000 : look.color);
       material.roughness = style.render === "lines" ? 1 : look.roughness;
       material.metalness = style.render === "lines" ? 0 : look.metalness;
     }
-    for (const entry of keys.values()) entry.lines.visible = drawn;
+    for (const entry of keys.values()) {
+      entry.mesh.material = entry.isBlack ? blackSurface : whiteSurface;
+      entry.lines.visible = style.render === "lines" || style.render === "both";
+    }
 
+    if (style.reflection > 0 && !reflection) {
+      reflection = createLacquerReflection(span);
+      reflection.position.set(midX, 2.5, 0.04);
+      scene.add(reflection);
+    }
+    if (style.aperture > 0 && !lens) lens = createLens(camera);
     if (style.action && !action) {
       action = buildAction({ keys, leftEdge, rightEdge });
       scene.add(action.group);
@@ -252,6 +289,8 @@ export function createScene(canvas) {
   }
 
   const lookAt = new THREE.Vector3();
+  const keyMeshes = Array.from(keys.values(), (key) => key.mesh);
+  let focusOffset = 0;
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   let travel = 0; // 0 = opening shot, 1 = band
   let travelSmooth = 0;
@@ -264,6 +303,23 @@ export function createScene(canvas) {
 
   function setScroll(progress) {
     travel = THREE.MathUtils.clamp(progress, 0, 1);
+  }
+
+  function middleFocus() {
+    return camera.position.distanceTo(lookAt) - 2.6;
+  }
+
+  function focusAt(x, y) {
+    if (style.aperture <= 0 || travelSmooth > 0.05) return null;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera({ x: 2 * x / width - 1, y: 1 - 2 * y / height }, camera);
+    const [hit] = ray.intersectObjects(keyMeshes, false);
+    if (!hit) return null;
+    // The lens measures depth along the camera axis, not distance along the ray.
+    const depth = -hit.point.applyMatrix4(camera.matrixWorldInverse).z;
+    const offset = THREE.MathUtils.clamp(depth - middleFocus(), -12, 12);
+    style.focusOffset = Math.round(offset * 10) / 10;
+    return style.focusOffset;
   }
 
   // ---- Playing ----------------------------------------------------------------------------------------------
@@ -322,6 +378,10 @@ export function createScene(canvas) {
     const showAction = Boolean(action && style.action);
     backdrop.opacity = bedMaterial.opacity = lacquer.opacity = 1 - p;
     fallboard.visible = !showAction && p < 0.995;
+    if (reflection) {
+      reflection.visible = fallboard.visible && style.reflection > 0;
+      reflection.material.uniforms.strength.value = style.reflection * (1 - p) ** 2;
+    }
     bed.visible = rail.visible = cheeks[0].visible = cheeks[1].visible = p < 0.995;
     dust.material.opacity = 0.35 * (1 - p);
     if (action) {
@@ -334,15 +394,43 @@ export function createScene(canvas) {
     camera.position.lerpVectors(hero.position, band.position, p);
     camera.position.x += pointer.sx * 1.1 * (1 - p);
     camera.position.y += pointer.sy * -0.5 * (1 - p);
+    if (motion && style.handheld > 0) {
+      // Never perfectly still: a slow, small sway, as if the camera were held rather than bolted down.
+      const sway = style.handheld * (0.35 - 0.2 * p);
+      camera.position.x += (Math.sin(now * 0.43) + Math.sin(now * 1.07 + 1.3) * 0.5) * sway;
+      camera.position.y += (Math.sin(now * 0.37 + 2.1) + Math.sin(now * 0.91) * 0.5) * sway * 0.6;
+    }
     lookAt.lerpVectors(hero.target, band.target, p);
     camera.lookAt(lookAt);
-    camera.setViewOffset(width, height, -shift.x * (1 - p) * width, -shift.y * (1 - p) * height, width, height);
+    // Gate weave: the whole picture sits a fraction of a pixel differently on each frame.
+    const weave = motion ? style.weave * 1.6 : 0;
+    camera.setViewOffset(
+      width,
+      height,
+      -shift.x * (1 - p) * width + (Math.random() - 0.5) * weave,
+      -shift.y * (1 - p) * height + (Math.random() - 0.5) * weave,
+      width,
+      height
+    );
+    // Lamp flicker: the exposure wavers a few percent.
+    renderer.toneMappingExposure = 1.05 * (1 + (motion ? style.flicker * 0.09 * (Math.random() - 0.5 + Math.sin(now * 7.3) * 0.4) : 0));
 
-    renderer.render(scene, camera);
+    if (style.rain > 0) {
+      const time = motion ? now : 0;
+      const rain = style.showers ? style.rain * showerStrength(time) : style.rain;
+      wetWindow.project(renderer, pattern, rain, time);
+    }
+    if (style.aperture > 0) {
+      // Pull focus gently between selected keys, then stop down for the reading view.
+      focusOffset = motion ? THREE.MathUtils.damp(focusOffset, style.focusOffset, 5, dt) : style.focusOffset;
+      lens.render(renderer, scene, middleFocus() + focusOffset, style.aperture * (1 - p));
+    } else {
+      renderer.render(scene, camera);
+    }
   }
 
   applyStyle(style);
-  return { frame, resize, noteOn, holdStill, releaseAll, setScroll, setPointer, applyStyle, camera, hero, band };
+  return { frame, resize, noteOn, holdStill, releaseAll, setScroll, setPointer, focusAt, applyStyle, camera, hero, band };
 }
 
 // What the window light shines through, as a picture the light projects: white lets light through, black blocks it.

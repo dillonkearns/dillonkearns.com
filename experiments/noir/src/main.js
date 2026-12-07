@@ -4,7 +4,7 @@ import "./style.css";
 import { createScene } from "./scene.js";
 import { createSynth } from "./audio.js";
 import { demoPerformance } from "./performance.js";
-import { loadStyle } from "./style.js";
+import { DEFAULT_STYLE, getStudy, loadStyle } from "./style.js";
 
 const performance_ = demoPerformance();
 const canvas = document.getElementById("scene");
@@ -44,6 +44,34 @@ listen.addEventListener("click", () => {
   listenLabel.textContent = soundOn ? "Mute" : "Listen";
 });
 
+// Named studies open as clean previews. Add &panel to adjust a study for this visit.
+let savedStyle = null;
+try {
+  savedStyle = localStorage.getItem("noir-style");
+} catch {}
+const params = new URLSearchParams(location.search);
+const study = getStudy(params.get("study"));
+const style = study ? { ...study } : loadStyle(savedStyle);
+const grain = document.querySelector(".grain");
+let sinceGrain = 0; // seconds since the grain last changed
+let sinceDrawn = 0; // seconds since the scene was last drawn
+
+function applyStyle() {
+  stage.applyStyle(style);
+  const root = document.documentElement;
+  root.style.setProperty("--grain", style.grain);
+  root.style.setProperty("--grain-size", `${Math.round(220 * style.grainSize)}px`);
+  root.style.setProperty("--vignette", style.vignette);
+  root.toggleAttribute("data-action", style.action);
+  // Glow and soft focus are done to the finished picture, not inside the 3D scene.
+  const k = style.halation;
+  document.getElementById("halation-strength")?.setAttribute(
+    "values",
+    `${1.9 * k} 0 0 0 ${-0.6 * k}  0 ${1.6 * k} 0 0 ${-0.6 * k}  0 0 ${1.5 * k} 0 ${-0.6 * k}  0 0 0 ${k} 0`
+  );
+  canvas.style.filter = [k > 0 ? "url(#halation)" : "", style.softFocus > 0 ? `blur(${style.softFocus}px)` : ""].join(" ").trim();
+}
+
 function tick(nowMs) {
   const dt = Math.min(0.1, (nowMs - last) / 1000);
   last = nowMs;
@@ -70,13 +98,35 @@ function tick(nowMs) {
     }
   }
 
-  stage.setScroll(window.scrollY / (window.innerHeight * 0.85));
-  stage.frame(now, dt, !reducedMotion.matches);
+  const motion = !reducedMotion.matches;
+
+  // Living grain: a new pattern a few times a second, by sliding the same texture somewhere else.
+  sinceGrain += dt;
+  if (motion && style.grainSpeed > 0 && sinceGrain > 1 / style.grainSpeed) {
+    sinceGrain = 0;
+    grain.style.backgroundPosition = `${Math.round(Math.random() * 400)}px ${Math.round(Math.random() * 400)}px`;
+  }
+
+  // At 24 or 12 frames a second the scene is only redrawn that often, which gives it a film or animation cadence.
+  sinceDrawn += dt;
+  const frameTime = style.frameRate === "smooth" || !motion ? 0 : 1 / Number(style.frameRate);
+  if (sinceDrawn >= frameTime) {
+    stage.setScroll(window.scrollY / (window.innerHeight * 0.85));
+    stage.frame(now, Math.min(0.1, sinceDrawn), motion);
+    sinceDrawn = 0;
+  }
   requestAnimationFrame(tick);
 }
 
 if (stage) {
   window.addEventListener("resize", stage.resize);
+  if (params.get("study") === "nocturne") {
+    document.querySelector(".hero").addEventListener("click", (event) => {
+      if (event.target.closest("a, button, h1, p") || !window.getSelection().isCollapsed) return;
+      const offset = stage.focusAt(event.clientX, event.clientY);
+      if (offset !== null) style.focusOffset = offset;
+    });
+  }
   window.addEventListener("pointermove", (event) => {
     if (event.pointerType === "mouse") {
       stage.setPointer((event.clientX / window.innerWidth) * 2 - 1, (event.clientY / window.innerHeight) * 2 - 1);
@@ -85,22 +135,18 @@ if (stage) {
   requestAnimationFrame(tick);
   if (import.meta.env.DEV) window.__noir = stage;
 
-  // The look can be changed from a panel while we experiment: always in development, or with ?panel on the address.
-  let saved = null;
-  try {
-    saved = localStorage.getItem("noir-style");
-  } catch {}
-  const style = loadStyle(saved);
-  const applyStyle = () => {
-    stage.applyStyle(style);
-    document.documentElement.style.setProperty("--grain", style.grain);
-    document.documentElement.toggleAttribute("data-action", style.action);
-    try {
-      localStorage.setItem("noir-style", JSON.stringify(style));
-    } catch {}
-  };
   applyStyle();
-  if (import.meta.env.DEV || new URLSearchParams(location.search).has("panel")) {
-    import("./panel.js").then(({ openPanel }) => openPanel(style, applyStyle));
+  if ((import.meta.env.DEV && !study) || params.has("panel")) {
+    import("./panel.js").then(({ openPanel }) =>
+      openPanel(style, () => {
+        applyStyle();
+        if (study) return;
+        try {
+          // Only what differs from the default look is saved, so a later change to the defaults still shows up.
+          const changed = Object.fromEntries(Object.entries(style).filter(([key, value]) => value !== DEFAULT_STYLE[key]));
+          localStorage.setItem("noir-style", JSON.stringify(changed));
+        } catch {}
+      }, study ?? DEFAULT_STYLE)
+    );
   }
 }
