@@ -2,10 +2,11 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { buildAction } from "./action.js";
 import { makeAgedMaterials } from "./aged.js";
+import { createCity, frameCity } from "./city.js";
 import { createLacquerReflection, createLens, resizeReflection } from "./optics.js";
 import { createWetWindow, showerStrength } from "./rain.js";
 import { makeReliefMaterials } from "./relief.js";
-import { DEFAULT_STYLE } from "./style.js";
+import { CITY_FOCUS, CITY_START, DEFAULT_STYLE } from "./style.js";
 
 // Units: one white key is 1 wide. The keys' back edge sits on z = 0 (the fallboard) and they reach toward +z.
 const FIRST_MIDI = 21; // A0
@@ -144,6 +145,7 @@ export function createScene(canvas) {
   const backdrop = lacquer.clone();
   const fallboard = new THREE.Mesh(new THREE.PlaneGeometry(span + 60, 70), backdrop);
   let reflection;
+  let city;
   let lens;
   fallboard.position.set(midX, 33, -0.02);
   fallboard.receiveShadow = true;
@@ -206,8 +208,8 @@ export function createScene(canvas) {
   const shift = { x: 0, y: 0 };
 
   function resize() {
-    width = window.innerWidth;
-    height = window.innerHeight;
+    width = style.heroOnly ? canvas.clientWidth : window.innerWidth;
+    height = style.heroOnly ? canvas.clientHeight : window.innerHeight;
     aspect = width / height;
     renderer.setSize(width, height, false);
     if (lens) lens.resize(canvas.width, canvas.height);
@@ -222,6 +224,11 @@ export function createScene(canvas) {
     [shift.x, shift.y] = shot.shift;
     // Leave room for the name and Listen row above the keyboard on short phones.
     if (shot.minCenterY) shift.y = Math.max(shift.y, shot.minCenterY / height - 0.5);
+    if (city && style.city) {
+      const phone = width <= 720 && aspect < 1;
+      if (phone) shift.y = Math.max(0.28, Math.min(0.4, 550 / height - 0.5));
+      frameCity(city, phone, aspect);
+    }
 
     // Band: face the keys almost head-on and pull back until a comfortable stretch of keyboard spans the screen.
     const keysAcross = aspect >= 1 ? Math.min(52, 22 + aspect * 9) : 15;
@@ -280,6 +287,10 @@ export function createScene(canvas) {
       scene.add(reflection);
     }
     if (style.aperture > 0 && !lens) lens = createLens(camera);
+    if (style.city && !city) {
+      city = createCity();
+      scene.add(city);
+    }
     if (style.action && !action) {
       action = buildAction({ keys, leftEdge, rightEdge });
       scene.add(action.group);
@@ -314,12 +325,16 @@ export function createScene(canvas) {
     const ray = new THREE.Raycaster();
     ray.setFromCamera({ x: 2 * x / width - 1, y: 1 - 2 * y / height }, camera);
     const [hit] = ray.intersectObjects(keyMeshes, false);
-    if (!hit) return null;
+    if (!hit) {
+      if (city?.visible && ray.intersectObject(city).length) return CITY_FOCUS;
+      return null;
+    }
     // The lens measures depth along the camera axis, not distance along the ray.
     const depth = -hit.point.applyMatrix4(camera.matrixWorldInverse).z;
     const offset = THREE.MathUtils.clamp(depth - middleFocus(), -12, 12);
-    style.focusOffset = Math.round(offset * 10) / 10;
-    return style.focusOffset;
+    // A tap on a distant key while looking into the city should still bring us back.
+    if (style.city && style.focusOffset > CITY_START && offset > CITY_START) return 0;
+    return Math.round(offset * 10) / 10;
   }
 
   // ---- Playing ----------------------------------------------------------------------------------------------
@@ -420,9 +435,20 @@ export function createScene(canvas) {
       const rain = style.showers ? style.rain * showerStrength(time) : style.rain;
       wetWindow.project(renderer, pattern, rain, time);
     }
+    // Give the eye a moment to follow the longer pull into the reflection.
+    const pulling = style.city && Math.max(style.focusOffset, focusOffset) > CITY_START;
+    const nextFocus = THREE.MathUtils.damp(focusOffset, style.focusOffset, 5, dt);
+    if (!motion) focusOffset = style.focusOffset;
+    else if (pulling) focusOffset += THREE.MathUtils.clamp(nextFocus - focusOffset, -4 * dt, 4 * dt);
+    else focusOffset = nextFocus;
+    if (city) {
+      city.visible = style.city && reflection?.visible && style.aperture > 0;
+      const uniforms = city.material.uniforms;
+      uniforms.reveal.value = THREE.MathUtils.smoothstep(focusOffset, CITY_START, CITY_FOCUS);
+      uniforms.strength.value = style.reflection * (1 - p) ** 2;
+      uniforms.time.value = motion ? now : 0;
+    }
     if (style.aperture > 0) {
-      // Pull focus gently between selected keys, then stop down for the reading view.
-      focusOffset = motion ? THREE.MathUtils.damp(focusOffset, style.focusOffset, 5, dt) : style.focusOffset;
       lens.render(renderer, scene, middleFocus() + focusOffset, style.aperture * (1 - p));
     } else {
       renderer.render(scene, camera);
@@ -430,7 +456,11 @@ export function createScene(canvas) {
   }
 
   applyStyle(style);
-  return { frame, resize, noteOn, holdStill, releaseAll, setScroll, setPointer, focusAt, applyStyle, camera, hero, band };
+  function setFocus(offset) {
+    style.focusOffset = offset;
+  }
+
+  return { frame, resize, noteOn, holdStill, releaseAll, setScroll, setPointer, focusAt, setFocus, applyStyle, camera, hero, band };
 }
 
 // What the window light shines through, as a picture the light projects: white lets light through, black blocks it.

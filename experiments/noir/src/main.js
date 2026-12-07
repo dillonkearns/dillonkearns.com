@@ -4,9 +4,10 @@ import "./style.css";
 import { createScene } from "./scene.js";
 import { createSynth } from "./audio.js";
 import { demoPerformance } from "./performance.js";
-import { DEFAULT_STYLE, getStudy, loadStyle } from "./style.js";
+import { CITY_FOCUS, CITY_START, DEFAULT_STYLE, getStudy, loadStyle } from "./style.js";
 
 const performance_ = demoPerformance();
+const hero = document.querySelector(".hero");
 const canvas = document.getElementById("scene");
 const listen = document.getElementById("listen");
 const listenLabel = listen.querySelector("[data-label]");
@@ -31,8 +32,8 @@ let last = performance.now();
 
 if (stage && !playing) stage.holdStill([38, 53, 57, 60, 64, 76]); // a held chord instead of motion
 
-listen.addEventListener("click", () => {
-  soundOn = !soundOn;
+function setSound(on) {
+  soundOn = on;
   if (soundOn && !synth) synth = createSynth();
   synth.setOn(soundOn);
   if (soundOn) {
@@ -42,7 +43,9 @@ listen.addEventListener("click", () => {
   }
   listen.setAttribute("aria-pressed", String(soundOn));
   listenLabel.textContent = soundOn ? "Mute" : "Listen";
-});
+}
+
+listen.addEventListener("click", () => setSound(!soundOn));
 
 // Named studies open as clean previews. Add &panel to adjust a study for this visit.
 let savedStyle = null;
@@ -52,12 +55,30 @@ try {
 const params = new URLSearchParams(location.search);
 const study = getStudy(params.get("study"));
 const style = study ? { ...study } : loadStyle(savedStyle);
+const focusButton = document.getElementById("focus");
 const grain = document.querySelector(".grain");
+if (style.heroOnly) {
+  document.documentElement.setAttribute("data-calling-card", "");
+  hero.prepend(canvas, document.querySelector(".vignette"), grain);
+}
 let sinceGrain = 0; // seconds since the grain last changed
 let sinceDrawn = 0; // seconds since the scene was last drawn
 
+function syncFocusButton() {
+  focusButton.hidden = !style.city || style.action || !style.aperture || !style.reflection;
+  document.documentElement.toggleAttribute("data-city", !focusButton.hidden);
+  focusButton.querySelector("[data-label]").textContent = style.focusOffset > CITY_START ? "Back to keys" : "Pull focus";
+}
+
+function pullFocus(offset) {
+  style.focusOffset = offset;
+  stage.setFocus(offset);
+  syncFocusButton();
+}
+
 function applyStyle() {
   stage.applyStyle(style);
+  syncFocusButton();
   const root = document.documentElement;
   root.style.setProperty("--grain", style.grain);
   root.style.setProperty("--grain-size", `${Math.round(220 * style.grainSize)}px`);
@@ -111,28 +132,46 @@ function tick(nowMs) {
   sinceDrawn += dt;
   const frameTime = style.frameRate === "smooth" || !motion ? 0 : 1 / Number(style.frameRate);
   if (sinceDrawn >= frameTime) {
-    stage.setScroll(window.scrollY / (window.innerHeight * 0.85));
+    if (!style.heroOnly) stage.setScroll(window.scrollY / (window.innerHeight * 0.85));
     stage.frame(now, Math.min(0.1, sinceDrawn), motion);
     sinceDrawn = 0;
   }
-  requestAnimationFrame(tick);
+  frameId = requestAnimationFrame(tick);
 }
 
+let frameId;
 if (stage) {
   window.addEventListener("resize", stage.resize);
-  if (params.get("study") === "nocturne") {
-    document.querySelector(".hero").addEventListener("click", (event) => {
+  if (params.get("study") === "nocturne" || style.city || style.heroOnly) {
+    focusButton.addEventListener("click", () => pullFocus(style.focusOffset > CITY_START ? 0 : CITY_FOCUS));
+    hero.addEventListener("click", (event) => {
       if (event.target.closest("a, button, h1, p") || !window.getSelection().isCollapsed) return;
-      const offset = stage.focusAt(event.clientX, event.clientY);
-      if (offset !== null) style.focusOffset = offset;
+      const rect = canvas.getBoundingClientRect();
+      const offset = stage.focusAt(event.clientX - rect.left, event.clientY - rect.top);
+      if (offset !== null) pullFocus(offset);
     });
   }
-  window.addEventListener("pointermove", (event) => {
+  const pointerArea = style.heroOnly ? hero : window;
+  pointerArea.addEventListener("pointermove", (event) => {
     if (event.pointerType === "mouse") {
-      stage.setPointer((event.clientX / window.innerWidth) * 2 - 1, (event.clientY / window.innerHeight) * 2 - 1);
+      const rect = canvas.getBoundingClientRect();
+      stage.setPointer(((event.clientX - rect.left) / rect.width) * 2 - 1, ((event.clientY - rect.top) / rect.height) * 2 - 1);
     }
   });
-  requestAnimationFrame(tick);
+  if (style.heroOnly) {
+    // Leave the performance clip its own soundtrack. Returning to the piano is silent.
+    new IntersectionObserver((entries) => {
+      cancelAnimationFrame(frameId);
+      if (entries.at(-1).intersectionRatio >= 0.001) {
+        last = performance.now();
+        frameId = requestAnimationFrame(tick);
+      } else if (soundOn) {
+        setSound(false);
+      }
+    }, { threshold: 0.001 }).observe(hero);
+  } else {
+    frameId = requestAnimationFrame(tick);
+  }
   if (import.meta.env.DEV) window.__noir = stage;
 
   applyStyle();

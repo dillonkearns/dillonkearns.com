@@ -179,6 +179,54 @@ h3 {
   color: var(--warm);
 }
 
+#focus[hidden] {
+  display: none;
+}
+
+#focus {
+  margin-left: clamp(1.1rem, 3vw, 2rem);
+}
+
+#focus svg {
+  color: var(--warm);
+}
+
+[data-city] .hero__note {
+  max-width: clamp(9.75rem, 32vw, 21rem);
+  text-shadow: 0 1px 5px #05080d;
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  [data-city] h1 {
+    font-size: min(30vw, 17svh);
+  }
+
+  [data-city] .hero__listen {
+    margin-top: 1.25rem;
+    position: relative;
+  }
+
+  [data-city] .hero__listen::before {
+    content: "";
+    position: absolute;
+    inset: -2rem -1rem;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse 68% 68% at 12% 45%, rgb(5 8 13 / 90%) 45%, transparent);
+  }
+
+  [data-city] .listen {
+    font-size: 1.1rem;
+    gap: 0.45rem;
+  }
+
+  [data-city] .hero__note {
+    max-width: 47vw;
+    line-height: 1.3;
+    margin-top: 0.15rem;
+  }
+}
+
 .listen__bars {
   display: none;
 }
@@ -373,6 +421,64 @@ h3 {
   .live__clip {
     justify-self: start;
     width: min(100%, calc(70svh * 9 / 16));
+  }
+}
+
+/* The calling card ends with the opening shot. All three layers travel with the header. */
+[data-calling-card] .hero {
+  overflow: clip;
+}
+
+[data-calling-card] :is(#scene, .grain, .vignette) {
+  position: absolute;
+}
+
+[data-calling-card] #scene {
+  z-index: -2;
+}
+
+[data-calling-card] main {
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-bottom: clamp(2rem, 5vw, 4rem);
+}
+
+[data-calling-card] section {
+  padding-block: clamp(3.5rem, 8vw, 6.5rem);
+}
+
+[data-calling-card] .live__text {
+  position: static;
+}
+
+[data-calling-card] .contact {
+  border-top: 1px solid var(--line);
+}
+
+[data-calling-card] .contact__body {
+  container-type: inline-size;
+}
+
+[data-calling-card] .contact__email {
+  font-size: min(10cqw, 4.5rem);
+}
+
+[data-calling-card] h2 {
+  font-size: clamp(4rem, 9vw, 6.5rem);
+}
+
+[data-calling-card] .foot {
+  margin-top: 0;
+}
+
+@media (min-width: 721px) {
+  [data-calling-card] :is(.live, .contact) {
+    grid-template-columns: minmax(0, 1fr) min(34%, 22rem, 42svh);
+    align-items: center;
+  }
+
+  [data-calling-card] .live__clip {
+    width: 100%;
   }
 }
 

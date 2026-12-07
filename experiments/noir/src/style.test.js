@@ -10,13 +10,27 @@ test("with nothing saved, the style is the default look", () => {
 });
 
 test("each art study reopens with its own complete starting look", () => {
-  for (const name of ["relief", "slit", "rain", "rain-slit", "nocturne"]) {
+  for (const name of ["relief", "slit", "rain", "rain-slit", "nocturne", "calling-card", "city"]) {
     const proof = getStudy(name);
     assert.deepEqual(loadStyle(JSON.stringify(proof)), proof);
     proof.slats = 40;
     assert.notEqual(getStudy(name).slats, 40);
   }
   assert.equal(getStudy("unknown"), null);
+});
+
+test("the calling card keeps Nocturne's opening shot and leaves the page free of the piano", () => {
+  assert.deepEqual(getStudy("calling-card"), { ...getStudy("nocturne"), heroOnly: true });
+  assert.equal(getStudy("nocturne").heroOnly, false);
+  assert.equal(DEFAULT_STYLE.heroOnly, false);
+});
+
+test("the city starts on the keys with Nocturne's lighting and its own painted reflection", () => {
+  const city = getStudy("city");
+  assert.deepEqual(city, { ...getStudy("nocturne"), city: true });
+  assert.equal(city.focusOffset, 0);
+  assert.equal(getStudy("nocturne").city, false);
+  assert.equal(DEFAULT_STYLE.city, false);
 });
 
 test("Nocturne keeps the original blinds and camera while the rain builds and clears", () => {

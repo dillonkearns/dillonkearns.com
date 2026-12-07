@@ -9,6 +9,7 @@ export const DEFAULT_STYLE = {
   rain: 0, // refraction from rain running down the window
   showers: false, // let the rain build and recede
   reflection: 0, // the keys reflected in the fallboard
+  city: false, // a painted waterfront beyond the reflected keys
   lightColor: "#878787",
   lightIntensity: 5.6,
   spread: 0.51, // how wide the pool of light is
@@ -36,6 +37,7 @@ export const DEFAULT_STYLE = {
   keyTravel: 1.05,
   // Opening shot
   camera: "threeQuarter",
+  heroOnly: false, // let the piano leave with the name instead of following the page
   // Hammers and strings behind the keys. Off: interesting, but too busy for now.
   action: false,
   actionOverPage: false,
@@ -60,6 +62,18 @@ const slit = {
   drift: false,
 };
 
+// Focus offsets in white-key widths, from the first lights to the tower.
+export const CITY_START = 2;
+export const CITY_FOCUS = 6.5;
+
+const nocturne = {
+  keys: "aged",
+  reflection: 0.72,
+  aperture: 0.65,
+  rain: 0.72,
+  showers: true,
+};
+
 const STUDIES = {
   relief: {
     render: "relief print",
@@ -77,13 +91,9 @@ const STUDIES = {
   slit,
   rain: { rain: 0.55, drift: false },
   "rain-slit": { ...slit, rain: 0.65 },
-  nocturne: {
-    keys: "aged",
-    reflection: 0.72,
-    aperture: 0.65,
-    rain: 0.72,
-    showers: true,
-  },
+  nocturne,
+  "calling-card": { ...nocturne, heroOnly: true },
+  city: { ...nocturne, city: true },
 };
 
 export function getStudy(name) {
