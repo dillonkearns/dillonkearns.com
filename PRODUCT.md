@@ -23,13 +23,13 @@ The music itself is the evidence. The site should let a visitor hear and see Dil
 ## Operating Context
 
 - Often opened on a phone right after meeting Dillon in person (at a gig, a session), from a shared link.
-- Dillon also leads the band Soir Noir (https://soirnoirjazz.com/), which has its own noir-styled site.
+- [Soir Noir](https://soirnoirjazz.com/) is Brandon Kinalele and Dillon Kearns’ shared jazz project. Credit the band by name, with both musicians together underneath.
 
 ## Capabilities and Constraints
 
 - Current site is elm-pages (Elm) with Tailwind, deployed on Netlify. Upcoming shows come from Airtable at build time; newsletter signup and a contact page exist.
 - Dillon is not tied to Elm for experiments; three.js is welcome.
-- Live clips are the content that must stay front and center. Booking inquiry, upcoming shows, newsletter signup and social links exist today and are secondary.
+- Live clips are the content that must stay front and center. The [Silver and Paper experiment](DESIGN.md) puts upcoming dates on the main page when available and leaves newsletter signup out while publishing is on pause.
 - Direction Dillon wants to iterate toward: a 3D piano scene that works like a modern player piano, driven by his own recorded performances. No performance capture (MIDI + audio) is in the repo yet.
 
 ## Brand Commitments
