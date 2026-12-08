@@ -75,6 +75,7 @@ const nocturne = {
   showers: true,
 };
 const callingCard = { ...nocturne, heroOnly: true };
+const palm = { ...callingCard, palm: 0.55 };
 
 const STUDIES = {
   relief: {
@@ -95,7 +96,8 @@ const STUDIES = {
   "rain-slit": { ...slit, rain: 0.65 },
   nocturne,
   "calling-card": callingCard,
-  palm: { ...callingCard, palm: 0.55 },
+  palm,
+  sleeve: palm,
   city: { ...nocturne, city: true },
 };
 

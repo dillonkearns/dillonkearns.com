@@ -243,6 +243,15 @@ export function createScene(canvas) {
   let patternKey = "";
   let pattern;
   let wetWindow;
+  let print = null;
+  function setPrint(palette) {
+    print = palette;
+    if (print && !lens) {
+      lens = createLens(camera);
+      lens.resize(canvas.width, canvas.height);
+    }
+    lens?.setPrint(print);
+  }
   function applyStyle(next) {
     style = { ...DEFAULT_STYLE, ...next };
 
@@ -449,7 +458,7 @@ export function createScene(canvas) {
       uniforms.strength.value = style.reflection * (1 - p) ** 2;
       uniforms.time.value = motion ? now : 0;
     }
-    if (style.aperture > 0) {
+    if (style.aperture > 0 || print) {
       lens.render(renderer, scene, middleFocus() + focusOffset, style.aperture * (1 - p));
     } else {
       renderer.render(scene, camera);
@@ -461,7 +470,7 @@ export function createScene(canvas) {
     style.focusOffset = offset;
   }
 
-  return { frame, resize, noteOn, holdStill, releaseAll, setScroll, setPointer, focusAt, setFocus, applyStyle, camera, hero, band };
+  return { frame, resize, noteOn, holdStill, releaseAll, setScroll, setPointer, focusAt, setFocus, setPrint, applyStyle, camera, hero, band };
 }
 
 // What the window light shines through, as a picture the light projects: white lets light through, black blocks it.

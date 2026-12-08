@@ -4,6 +4,7 @@ import "./style.css";
 import { createScene } from "./scene.js";
 import { createSynth } from "./audio.js";
 import { demoPerformance } from "./performance.js";
+import { setupSleeve } from "./sleeve.js";
 import { CITY_FOCUS, CITY_START, DEFAULT_STYLE, getStudy, loadStyle } from "./style.js";
 
 const performance_ = demoPerformance();
@@ -47,13 +48,15 @@ function setSound(on) {
 
 listen.addEventListener("click", () => setSound(!soundOn));
 
-// Named studies open as clean previews. Add &panel to adjust a study for this visit.
+// Open on the selected sleeve. ?study=studio keeps the saved lighting workspace
+// available, while &panel on a named study only adjusts the current visit.
 let savedStyle = null;
 try {
   savedStyle = localStorage.getItem("noir-style");
 } catch {}
 const params = new URLSearchParams(location.search);
-const study = getStudy(params.get("study"));
+const studyName = params.get("study") || "sleeve";
+const study = getStudy(studyName);
 const style = study ? { ...study } : loadStyle(savedStyle);
 const focusButton = document.getElementById("focus");
 const grain = document.querySelector(".grain");
@@ -142,10 +145,10 @@ function tick(nowMs) {
 let frameId;
 if (stage) {
   window.addEventListener("resize", stage.resize);
-  if (params.get("study") === "nocturne" || style.city || style.heroOnly) {
+  if (studyName === "nocturne" || style.city || style.heroOnly) {
     focusButton.addEventListener("click", () => pullFocus(style.focusOffset > CITY_START ? 0 : CITY_FOCUS));
     hero.addEventListener("click", (event) => {
-      if (event.target.closest("a, button, h1, p") || !window.getSelection().isCollapsed) return;
+      if (event.target.closest("a, button, h1, p, .proofs") || !window.getSelection().isCollapsed) return;
       const rect = canvas.getBoundingClientRect();
       const offset = stage.focusAt(event.clientX - rect.left, event.clientY - rect.top);
       if (offset !== null) pullFocus(offset);
@@ -175,6 +178,7 @@ if (stage) {
   if (import.meta.env.DEV) window.__noir = stage;
 
   applyStyle();
+  if (studyName === "sleeve") setupSleeve(hero, stage, params);
   if ((import.meta.env.DEV && !study) || params.has("panel")) {
     import("./panel.js").then(({ openPanel }) =>
       openPanel(style, () => {

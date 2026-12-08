@@ -437,6 +437,91 @@ h3 {
   z-index: -2;
 }
 
+/* The sleeve ends with the opening shot. Keep the player and page below intact. */
+.hero[data-print] {
+  --paper: #fffdf6;
+  --dim: var(--paper);
+  background-color: var(--shadow-ink);
+  color: var(--paper);
+}
+
+[data-print] h1 { color: var(--title-ink, var(--paper)); }
+[data-print] h1 span { color: var(--surname-ink, inherit); }
+[data-print] .hero__role { color: var(--role-ink, var(--paper)); }
+[data-print] .hero__note { opacity: 0.76; }
+
+.proofs {
+  position: absolute;
+  right: var(--gutter);
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
+  background: rgb(5 6 8 / 92%);
+  color: #fffdf6;
+  border: 1px solid rgb(255 255 255 / 22%);
+  font-size: 0.9rem;
+  border-radius: 3px;
+}
+
+.proofs output {
+  min-width: 3.3em;
+  font-weight: 600;
+}
+
+.proofs [role="radiogroup"], .proofs label {
+  display: flex;
+  align-items: center;
+}
+
+.proofs label {
+  gap: 0.4rem;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.proofs input {
+  margin: 0;
+  accent-color: #fffdf6;
+  cursor: pointer;
+}
+
+.proofs input[type="radio"] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: clamp(1.65rem, 5vw, 2.5rem);
+  height: 44px;
+}
+
+.proofs input[type="radio"]::before {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  background: var(--swatch);
+  border-radius: 50%;
+}
+
+.proofs input[type="radio"]:checked::before {
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+}
+
+.proofs label:has(:disabled) { opacity: 0.5; }
+
+@media (max-width: 520px) {
+  .proofs {
+    right: 50%;
+    transform: translateX(50%);
+    font-size: 0.8125rem;
+    padding: 0 0.5rem;
+    gap: 0.25rem;
+  }
+  .proofs input[type="radio"] { width: clamp(1.5rem, 8vw, 2.5rem); }
+}
+
 [data-calling-card] main {
   max-width: 76rem;
   margin-inline: auto;

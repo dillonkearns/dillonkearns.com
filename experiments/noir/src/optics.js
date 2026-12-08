@@ -85,6 +85,9 @@ export function createLens(camera) {
     far: { value: camera.far },
     focus: { value: 0 },
     aperture: { value: 0 },
+    shadowInk: { value: new THREE.Color() },
+    lightInk: { value: new THREE.Color() },
+    printCurve: { value: 0 },
   };
   const pass = new FullScreenQuad(new THREE.ShaderMaterial({
     uniforms,
@@ -100,7 +103,25 @@ export function createLens(camera) {
       #include <packing>
       uniform sampler2D picture, depth;
       uniform float near, far, focus, aperture;
+      uniform vec3 shadowInk, lightInk;
+      uniform float printCurve;
       varying vec2 screenUV;
+
+      // Separate the finished photograph into two inks. Work in display
+      // space so the paper and the CSS lettering share the same colours.
+      vec3 duotone(vec3 rgb) {
+        float grey = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+        float tone = pow(clamp((grey - 0.024) / 0.745, 0.0, 1.0), printCurve);
+        // A fixed, angled printing screen and fine stipple show through
+        // most in the midtones. The rain and key reflections move under it.
+        vec2 p = gl_FragCoord.xy;
+        vec2 cell = mat2(0.8, -0.6, 0.6, 0.8) * p * 1.48;
+        float dots = cos(cell.x) * cos(cell.y);
+        float grain = fract(52.982 * fract(dot(p, vec2(0.06711, 0.00584)))) - 0.5;
+        tone += (0.20 * dots + 0.52 * grain) * tone * (1.0 - tone);
+        return mix(shadowInk, lightInk, tone);
+      }
+
       void main() {
         float distanceToEye = -perspectiveDepthToViewZ(texture2D(depth, screenUV).r, near, far);
         vec2 size = vec2(textureSize(picture, 0));
@@ -123,6 +144,7 @@ export function createLens(camera) {
         gl_FragColor = vec4(light.rgb / max(light.a, 0.0001), light.a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        if (printCurve > 0.0) gl_FragColor.rgb = duotone(gl_FragColor.rgb);
         gl_FragColor.rgb *= light.a;
       }`,
   }));
@@ -140,5 +162,12 @@ export function createLens(camera) {
     pass.render(renderer);
   }
 
-  return { render, resize };
+  function setPrint(palette) {
+    uniforms.printCurve.value = palette?.curve ?? 0;
+    if (!palette) return;
+    uniforms.shadowInk.value.set(palette.dark).convertLinearToSRGB();
+    uniforms.lightInk.value.set(palette.light).convertLinearToSRGB();
+  }
+
+  return { render, resize, setPrint };
 }

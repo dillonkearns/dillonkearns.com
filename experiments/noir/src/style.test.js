@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DEFAULT_STYLE, getStudy, loadStyle } from "./style.js";
 import { CHECK, hammerLift, stringLength } from "./motion.js";
 import { showerStrength } from "./rain.js";
+import { SLEEVES, sleeveChoice } from "./sleeve.js";
 
 test("with nothing saved, the style is the default look", () => {
   assert.deepEqual(loadStyle(null), DEFAULT_STYLE);
@@ -10,7 +11,7 @@ test("with nothing saved, the style is the default look", () => {
 });
 
 test("each art study reopens with its own complete starting look", () => {
-  for (const name of ["relief", "slit", "rain", "rain-slit", "nocturne", "calling-card", "palm", "city"]) {
+  for (const name of ["relief", "slit", "rain", "rain-slit", "nocturne", "calling-card", "palm", "sleeve", "city"]) {
     const proof = getStudy(name);
     assert.deepEqual(loadStyle(JSON.stringify(proof)), proof);
     proof.slats = 40;
@@ -25,6 +26,22 @@ test("the palm only changes the shadow on the calling card", () => {
   assert.equal(card.palm, 0);
   assert.ok(palm.palm > 0 && palm.palm < 1);
   assert.deepEqual(palm, { ...card, palm: palm.palm });
+});
+
+test("sleeve proofs use the Palm scene and keep their inks separate from saved styles", () => {
+  assert.deepEqual(getStudy("sleeve"), getStudy("palm"));
+  for (const ink of Object.keys(SLEEVES)) {
+    assert.deepEqual(sleeveChoice(new URLSearchParams({ ink, type: "white" })), { ink, white: true });
+  }
+  assert.equal(SLEEVES.palm, null);
+});
+
+test("Silver opens with white type, and explicit proofs preserve contrasting type", () => {
+  for (const query of ["", "compare", "ink=silver", "ink=toString", "ink=unknown&type=blue"]) {
+    assert.deepEqual(sleeveChoice(new URLSearchParams(query)), { ink: "silver", white: true });
+  }
+  assert.deepEqual(sleeveChoice(new URLSearchParams("ink=silver&type=accent")), { ink: "silver", white: false });
+  assert.deepEqual(sleeveChoice(new URLSearchParams("ink=cyan")), { ink: "cyan", white: false });
 });
 
 test("the calling card keeps Nocturne's opening shot and leaves the page free of the piano", () => {

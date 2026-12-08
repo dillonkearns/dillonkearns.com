@@ -1,7 +1,9 @@
 ---
 name: Dillon Kearns, noir player piano
-description: A piano playing by itself in a dark room; cold blinds-light across the keys, nothing else.
+description: A Silver duotone piano calling card with white type, moving blinds-light and a palm shadow.
 colors:
+  sleeve-shadow: "#050505"
+  sleeve-paper: "#fffdf6"
   ink: "#05080d"
   paper: "#e9eef5"
   dim: "#94a5bd"
@@ -84,7 +86,15 @@ components:
 
 > **Scope.** This system describes the noir 3D experiment on branch `experiment/noir-3d` only (`experiments/noir/`). The production elm-pages site (`app/`, the root `style.css`, Tailwind, white ground, indigo accent) is a different, older look and is not governed by this file yet.
 
-## Overview
+## Selected opening
+
+The experiment opens on **Silver with white type**. The ink runs from near-black (`#050505`) to warm white (`#fffdf6`). Both lines of the name, the Santa Barbara credit and the navigation use the same white. The grain and fine print texture sit over Palm’s aged keys, lacquer reflection, soft focus, blinds, rain and swaying frond.
+
+The piano scrolls away with the name. Live clips and contact details have the full screen to themselves. Keep the opening free of experiment controls. Use `?compare` to compare inks, `?panel` for temporary adjustments and `?study=studio` for the original saved setup.
+
+## Original studio study
+
+The specifications below describe the earlier pinned keyboard. The selected opening above supersedes its color, scrolling and layout guidance for the default view.
 
 **Creative North Star: "The Player Piano in the Dark Room"**
 
