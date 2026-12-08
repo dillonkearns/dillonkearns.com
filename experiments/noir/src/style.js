@@ -98,6 +98,8 @@ const STUDIES = {
   "calling-card": callingCard,
   palm,
   sleeve: palm,
+  liner: palm,
+  paper: palm,
   city: { ...nocturne, city: true },
 };
 

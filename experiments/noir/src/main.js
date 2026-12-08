@@ -1,10 +1,14 @@
 import "@fontsource-variable/sofia-sans-extra-condensed/wght.css";
 import "@fontsource-variable/sofia-sans/wght.css";
 import "./style.css";
+import "./liner.css";
 import { createScene } from "./scene.js";
 import { createSynth } from "./audio.js";
 import { demoPerformance } from "./performance.js";
 import { setupSleeve } from "./sleeve.js";
+import { setupLiner } from "./liner.js";
+import shows from "virtual:shows";
+import { setupShows } from "./shows.js";
 import { CITY_FOCUS, CITY_START, DEFAULT_STYLE, getStudy, loadStyle } from "./style.js";
 
 const performance_ = demoPerformance();
@@ -55,7 +59,8 @@ try {
   savedStyle = localStorage.getItem("noir-style");
 } catch {}
 const params = new URLSearchParams(location.search);
-const studyName = params.get("study") || "sleeve";
+const studyName = params.get("study") || "paper";
+const liner = studyName === "liner" || studyName === "paper";
 const study = getStudy(studyName);
 const style = study ? { ...study } : loadStyle(savedStyle);
 const focusButton = document.getElementById("focus");
@@ -63,6 +68,12 @@ const grain = document.querySelector(".grain");
 if (style.heroOnly) {
   document.documentElement.setAttribute("data-calling-card", "");
   hero.prepend(canvas, document.querySelector(".vignette"), grain);
+}
+if (liner) {
+  setupLiner(studyName, () => {
+    if (soundOn) setSound(false);
+  });
+  setupShows(shows, import.meta.env.DEV && params.get("shows") === "archive");
 }
 let sinceGrain = 0; // seconds since the grain last changed
 let sinceDrawn = 0; // seconds since the scene was last drawn
@@ -178,7 +189,7 @@ if (stage) {
   if (import.meta.env.DEV) window.__noir = stage;
 
   applyStyle();
-  if (studyName === "sleeve") setupSleeve(hero, stage, params);
+  if (studyName === "sleeve" || liner) setupSleeve(hero, stage, params);
   if ((import.meta.env.DEV && !study) || params.has("panel")) {
     import("./panel.js").then(({ openPanel }) =>
       openPanel(style, () => {

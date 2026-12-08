@@ -36,6 +36,13 @@ test("sleeve proofs use the Palm scene and keep their inks separate from saved s
   assert.equal(SLEEVES.palm, null);
 });
 
+test("both liner editions keep the Silver opening and its scroll-away piano", () => {
+  for (const name of ["liner", "paper"]) {
+    assert.deepEqual(getStudy(name), getStudy("sleeve"));
+    assert.deepEqual(sleeveChoice(new URLSearchParams({ study: name })), { ink: "silver", white: true });
+  }
+});
+
 test("Silver opens with white type, and explicit proofs preserve contrasting type", () => {
   for (const query of ["", "compare", "ink=silver", "ink=toString", "ink=unknown&type=blue"]) {
     assert.deepEqual(sleeveChoice(new URLSearchParams(query)), { ink: "silver", white: true });

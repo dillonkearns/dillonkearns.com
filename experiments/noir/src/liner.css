@@ -1,0 +1,299 @@
+/* Two back covers for the same Silver opening. The ink and paper swap
+   places on the performance spread in the lighter edition. */
+main[data-liner] {
+  --stock: #f4f1e8;
+  --black: #090909;
+  --line: rgb(255 253 246 / 30%);
+  --book: Georgia, "Times New Roman", serif;
+  --inset: max(var(--gutter), (100vw - 69rem) / 2);
+  max-width: none;
+  padding: 0;
+  background: var(--black);
+  color: var(--stock);
+}
+
+[data-liner] :is(.live, .contact) {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(4rem, 7vw, 7.5rem) var(--inset);
+  gap: clamp(3rem, 8vw, 8rem);
+}
+
+[data-liner] :is(.live, .contact)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.11;
+  background-size: 185px;
+  mix-blend-mode: luminosity;
+  pointer-events: none;
+}
+
+[data-liner] .links a {
+  font-size: 1.2rem;
+  letter-spacing: 0.115em;
+}
+
+[data-liner] a:hover { color: inherit; opacity: 0.72; }
+[data-liner] :focus-visible { outline-color: currentColor; }
+
+/* The first spread pairs the type with the tall, uncropped trio frame. */
+[data-liner] .live {
+  grid-template-columns: 1fr min(39%, 44svh, 25rem);
+  align-items: stretch;
+  border-block: 1px solid var(--line);
+}
+
+[data-liner="paper"] .live {
+  color: var(--black);
+  background: var(--stock);
+  border-color: transparent;
+}
+
+[data-liner] .live__text {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  container-type: inline-size;
+}
+
+[data-liner] .live h2 {
+  font-size: min(66cqw, 51svh);
+  letter-spacing: -0.028em;
+  line-height: 0.74;
+  margin: -0.016em 0 0 -0.032em;
+}
+
+.billing { margin-block: clamp(1.5rem, 4vw, 3.5rem) 2rem; }
+.billing a {
+  font: italic clamp(2.25rem, 10cqw, 4.5rem)/1.05 Georgia, "Times New Roman", serif;
+  letter-spacing: -0.04em;
+  text-decoration-color: currentColor;
+  text-underline-offset: 0.12em;
+}
+.live .billing p {
+  color: inherit;
+  margin-top: 1.2rem;
+  font-size: clamp(1.05rem, 1.8vw, 1.45rem);
+  line-height: 1.2;
+}
+.billing span { white-space: nowrap; }
+
+[data-liner] .live .links {
+  margin-block: auto -0.4rem;
+}
+
+[data-liner] .live__clip {
+  width: 100%;
+  align-self: center;
+  box-shadow: none;
+  background: var(--black);
+  z-index: 2;
+}
+
+[data-liner] .performance {
+  position: relative;
+  background: none;
+  border: 0;
+  padding: 0;
+  display: block;
+  width: 100%;
+  aspect-ratio: 9/16;
+  color: #fffdf6;
+  cursor: pointer;
+}
+
+.performance img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.14) brightness(1.09);
+}
+
+/* Stagger the rows to suggest a diagonal screen without striping the faces. */
+.performance::after,
+[data-liner] .contact::after {
+  content: "";
+  pointer-events: none;
+  --dot: radial-gradient(circle, #080808 0.5px, transparent 1.1px);
+  background: var(--dot) 0 0 / 4px 4px, var(--dot) 2px 2px / 4px 4px;
+  opacity: 0.26;
+}
+
+.performance::after { position: absolute; inset: 0; }
+[data-liner="paper"] .performance:focus-visible { outline-color: var(--black); }
+
+.performance span {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  padding: 23% 8% 8%;
+  background: linear-gradient(transparent, rgb(0 0 0 / 88%));
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font: 600 1.4rem/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.performance:hover circle { fill: currentColor; }
+.performance:hover path { fill: var(--black); }
+
+/* On the return to black, switch the photograph to the left. */
+[data-liner] .contact {
+  grid-template-columns: 38% minmax(0, 1fr);
+  align-items: center;
+  border: 0;
+}
+
+[data-liner] .contact__photo,
+[data-liner] .contact::after {
+  grid-area: 1 / 1;
+  width: 100%;
+  aspect-ratio: 4/5;
+}
+
+[data-liner] .contact::after {
+  z-index: 1;
+  opacity: 0.085;
+  mix-blend-mode: soft-light;
+}
+
+[data-liner] .contact__photo {
+  filter: grayscale(1) contrast(1.5) brightness(0.84);
+  box-shadow: none;
+}
+
+[data-liner] .contact__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+[data-liner] .contact h2 {
+  font-size: 23.5cqw;
+  letter-spacing: -0.022em;
+  margin-left: -0.03em;
+}
+
+[data-liner] .contact__email {
+  order: 1;
+  font: italic 7.9cqw/1.15 var(--book);
+  letter-spacing: -0.04em;
+  margin-top: 1rem;
+  text-transform: lowercase;
+  background-image: linear-gradient(currentColor, currentColor);
+}
+
+[data-liner] .contact__ways {
+  order: 2;
+  width: 100%;
+  grid-template-columns: 1fr;
+  margin-top: 2rem;
+  gap: 1.3rem;
+}
+
+[data-liner] .contact__ways > div {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 1rem;
+}
+
+[data-liner] h3 { color: inherit; margin: 0; }
+[data-liner] .contact p { color: #d0cdc6; max-width: 42ch; line-height: 1.42; }
+
+[data-liner] .foot {
+  margin: 0 var(--inset);
+  padding-block: 1.4rem;
+  color: #bbb8b0;
+}
+
+/* Keep the dates on the same sheet as Live. No sheet or rules when empty. */
+[data-liner] #upcoming-shows {
+  padding: 0 var(--inset) clamp(3rem, 7vw, 7.5rem);
+  border-bottom: 1px solid var(--line);
+}
+[data-liner="paper"] #upcoming-shows {
+  background: var(--stock);
+  color: var(--black);
+  --line: rgb(9 9 9 / 32%);
+}
+#upcoming-shows h2 {
+  padding-block: 0.55em;
+  font-size: clamp(3rem, 8vw, 6.5rem);
+  letter-spacing: -0.018em;
+  border-top: 1px solid var(--line);
+}
+#upcoming-shows ul { list-style: none; padding: 0; }
+#upcoming-shows li {
+  display: grid;
+  grid-template-columns: minmax(10rem, 22%) 1fr auto;
+  gap: 1rem;
+  padding-block: 1.6rem;
+  border-top: 1px solid var(--line);
+}
+#upcoming-shows time {
+  font: 650 clamp(1.6rem, 3vw, 2.55rem)/1.1 var(--display);
+  text-transform: uppercase;
+}
+#upcoming-shows h3 {
+  font: italic clamp(1.65rem, 3vw, 2.5rem)/1.1 var(--book);
+  text-transform: none;
+  letter-spacing: -0.03em;
+}
+#upcoming-shows li > :last-child { text-align: right; }
+#upcoming-shows li a { display: block; width: fit-content; margin-top: 0.45rem; }
+#upcoming-shows li > :last-child a { margin-left: auto; }
+
+.hero__links:has([href="#upcoming-shows"]) { gap: clamp(0.85rem, 2.8vw, 2rem); }
+@media (max-width: 860px) {
+  .hero__links:has([href="#upcoming-shows"]) a { font-size: min(1.1rem, 5vw); }
+}
+
+@media (max-width: 720px) {
+  [data-liner] :is(.live, .contact) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 3rem;
+    gap: 1.75rem;
+  }
+
+  [data-liner] .live {
+    grid-template-columns: auto 1fr;
+    column-gap: 0.75rem;
+  }
+  [data-liner] .live__text { display: contents; }
+  [data-liner] .live h2 { font-size: 29vw; }
+  [data-liner] .billing {
+    justify-self: end;
+    align-self: center;
+    margin: 0;
+  }
+  [data-liner] .billing a { font-size: 8vw; }
+  [data-liner] .billing p { font-size: clamp(0.9rem, 4vw, 1.25rem); margin-top: 0.7rem; }
+  [data-liner] .billing span { display: block; }
+  [data-liner] .live__clip {
+    grid-column: 1 / -1;
+    justify-self: center;
+    max-width: 43svh;
+  }
+  [data-liner] .live .links {
+    grid-column: 1 / -1;
+    order: 1;
+    justify-content: center;
+    column-gap: clamp(0.8rem, 5vw, 2.25rem);
+    margin: -0.5rem 0 0;
+  }
+  [data-liner] .contact__photo, [data-liner] .contact::after {
+    aspect-ratio: 1.2;
+    object-position: 50% 15%;
+  }
+  [data-liner] .contact__ways > div { grid-template-columns: 1fr; gap: 0.35rem; }
+  #upcoming-shows li { grid-template-columns: 1fr; gap: 0.8rem; }
+  #upcoming-shows li > :last-child { display: flex; justify-content: space-between; flex-wrap: wrap; text-align: left; }
+  #upcoming-shows li > :last-child a { margin-top: 0; }
+}
