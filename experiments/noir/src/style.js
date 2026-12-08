@@ -8,6 +8,7 @@ export const DEFAULT_STYLE = {
   softness: 0.5, // blur on the shadow edges
   rain: 0, // refraction from rain running down the window
   showers: false, // let the rain build and recede
+  palm: 0, // how much window light the frond cuts out
   reflection: 0, // the keys reflected in the fallboard
   city: false, // a painted waterfront beyond the reflected keys
   lightColor: "#878787",
@@ -73,6 +74,7 @@ const nocturne = {
   rain: 0.72,
   showers: true,
 };
+const callingCard = { ...nocturne, heroOnly: true };
 
 const STUDIES = {
   relief: {
@@ -92,7 +94,8 @@ const STUDIES = {
   rain: { rain: 0.55, drift: false },
   "rain-slit": { ...slit, rain: 0.65 },
   nocturne,
-  "calling-card": { ...nocturne, heroOnly: true },
+  "calling-card": callingCard,
+  palm: { ...callingCard, palm: 0.55 },
   city: { ...nocturne, city: true },
 };
 

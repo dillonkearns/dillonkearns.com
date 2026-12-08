@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+import { makeFrond } from "./palm.js";
 
 // Two slow, overlapping swells let the wet glass almost clear between showers.
 export function showerStrength(seconds) {
@@ -16,6 +17,8 @@ export function createWetWindow() {
   });
   const uniforms = {
     pattern: { value: null },
+    frond: { value: null },
+    palm: { value: 0 },
     rain: { value: 0 },
     time: { value: 0 },
   };
@@ -30,6 +33,8 @@ export function createWetWindow() {
     fragmentShader: `
       varying vec2 pane;
       uniform sampler2D pattern;
+      uniform sampler2D frond;
+      uniform float palm;
       uniform float rain;
       uniform float time;
 
@@ -54,6 +59,18 @@ export function createWetWindow() {
         return vec3(bend, shade);
       }
 
+      float throughPalm(vec2 point) {
+        // The crown is off to the right. A breeze moves the loose end farther
+        // than the stem, with a small delayed flutter along the tips.
+        vec2 uv = (point - vec2(0.55, 0.45)) * 2.0 + 0.5;
+        float sway = sin(time * 0.38) + 0.36 * sin(time * 0.81 + 0.8);
+        float flex = smoothstep(0.0, 0.85, 1.0 - uv.x);
+        uv -= vec2(0.08, 0.105) * sway * flex;
+        uv.x += 0.009 * sin(uv.y * 8.0 + uv.x * 12.0 - time * 1.4) * flex;
+        float shade = textureLod(frond, uv, 2.75).a;
+        return 1.0 - palm * shade;
+      }
+
       void main() {
         vec3 water = rivulets(pane * 24.0, time)
           + 0.62 * rivulets(pane * 41.0 + 8.7, time * 0.72);
@@ -62,13 +79,20 @@ export function createWetWindow() {
         vec2 offset = water.xy * rain * 0.031;
         float direct = texture2D(pattern, pane).r;
         float bent = texture2D(pattern, pane + offset).r;
+        if (palm > 0.0) {
+          direct *= throughPalm(pane);
+          bent *= throughPalm(pane + offset);
+        }
         float light = mix(direct, bent, 0.74) * max(0.12, 1.0 - rain * water.z);
         gl_FragColor = vec4(vec3(light), 1.0);
       }`,
   }));
 
-  function project(renderer, pattern, rain, time) {
-    if (uniforms.pattern.value === pattern && uniforms.rain.value === rain && uniforms.time.value === time) return;
+  function project(renderer, pattern, rain, time, palm) {
+    if (uniforms.pattern.value === pattern && uniforms.rain.value === rain &&
+        uniforms.palm.value === palm && uniforms.time.value === time) return;
+    if (palm > 0 && !uniforms.frond.value) uniforms.frond.value = makeFrond();
+    uniforms.palm.value = palm;
     uniforms.pattern.value = pattern;
     uniforms.rain.value = rain;
     uniforms.time.value = time;

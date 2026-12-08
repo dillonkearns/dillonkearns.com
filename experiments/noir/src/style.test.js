@@ -10,13 +10,21 @@ test("with nothing saved, the style is the default look", () => {
 });
 
 test("each art study reopens with its own complete starting look", () => {
-  for (const name of ["relief", "slit", "rain", "rain-slit", "nocturne", "calling-card", "city"]) {
+  for (const name of ["relief", "slit", "rain", "rain-slit", "nocturne", "calling-card", "palm", "city"]) {
     const proof = getStudy(name);
     assert.deepEqual(loadStyle(JSON.stringify(proof)), proof);
     proof.slats = 40;
     assert.notEqual(getStudy(name).slats, 40);
   }
   assert.equal(getStudy("unknown"), null);
+});
+
+test("the palm only changes the shadow on the calling card", () => {
+  const card = getStudy("calling-card");
+  const palm = getStudy("palm");
+  assert.equal(card.palm, 0);
+  assert.ok(palm.palm > 0 && palm.palm < 1);
+  assert.deepEqual(palm, { ...card, palm: palm.palm });
 });
 
 test("the calling card keeps Nocturne's opening shot and leaves the page free of the piano", () => {

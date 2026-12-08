@@ -252,8 +252,9 @@ export function createScene(canvas) {
       pattern = lightPattern(style.pattern, style.slats, style.softness);
       patternKey = key;
     }
-    if (style.rain > 0 && !wetWindow) wetWindow = createWetWindow();
-    windowLight.map = style.rain > 0 ? wetWindow.texture : pattern;
+    const outdoors = style.rain > 0 || style.palm > 0;
+    if (outdoors && !wetWindow) wetWindow = createWetWindow();
+    windowLight.map = outdoors ? wetWindow.texture : pattern;
     windowLight.map.rotation = style.patternAngle;
     windowLight.color.set(style.lightColor);
     windowLight.intensity = style.lightIntensity;
@@ -430,10 +431,10 @@ export function createScene(canvas) {
     // Lamp flicker: the exposure wavers a few percent.
     renderer.toneMappingExposure = 1.05 * (1 + (motion ? style.flicker * 0.09 * (Math.random() - 0.5 + Math.sin(now * 7.3) * 0.4) : 0));
 
-    if (style.rain > 0) {
+    if (style.rain > 0 || style.palm > 0) {
       const time = motion ? now : 0;
       const rain = style.showers ? style.rain * showerStrength(time) : style.rain;
-      wetWindow.project(renderer, pattern, rain, time);
+      wetWindow.project(renderer, pattern, rain, time, style.palm);
     }
     // Give the eye a moment to follow the longer pull into the reflection.
     const pulling = style.city && Math.max(style.focusOffset, focusOffset) > CITY_START;

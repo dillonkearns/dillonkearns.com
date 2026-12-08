@@ -13,6 +13,7 @@ export function openPanel(style, apply, startingStyle = DEFAULT_STYLE) {
   light.add(style, "softness", 0, 12, 0.5).name("Soft edges");
   light.add(style, "rain", 0, 1, 0.01).name("Rain on glass");
   light.add(style, "showers").name("Passing showers");
+  light.add(style, "palm", 0, 1, 0.01).name("Palm shadow");
   light.add(style, "reflection", 0, 1, 0.01).name("Lacquer reflection");
   light.addColor(style, "lightColor").name("Colour");
   light.add(style, "lightIntensity", 0, 14, 0.1).name("Brightness");
