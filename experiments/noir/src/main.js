@@ -68,6 +68,9 @@ const grain = document.querySelector(".grain");
 if (style.heroOnly) {
   document.documentElement.setAttribute("data-calling-card", "");
   hero.prepend(canvas, document.querySelector(".vignette"), grain);
+  const updateScreenHeight = () => hero.style.setProperty("--screen-height", `${screen.height}px`);
+  updateScreenHeight();
+  window.addEventListener("resize", updateScreenHeight);
 }
 if (liner) {
   setupLiner(studyName, () => {
@@ -155,7 +158,12 @@ function tick(nowMs) {
 
 let frameId;
 if (stage) {
-  window.addEventListener("resize", stage.resize);
+  if (style.heroOnly) {
+    // The browser bars can change the card's height independently of the window.
+    new ResizeObserver(stage.resize).observe(canvas);
+  } else {
+    window.addEventListener("resize", stage.resize);
+  }
   if (studyName === "nocturne" || style.city || style.heroOnly) {
     focusButton.addEventListener("click", () => pullFocus(style.focusOffset > CITY_START ? 0 : CITY_FOCUS));
     hero.addEventListener("click", (event) => {

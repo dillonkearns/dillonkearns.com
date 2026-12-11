@@ -205,12 +205,16 @@ export function createScene(canvas) {
   let aspect = 1;
   let width = 1;
   let height = 1;
+  let frameHeight = 1;
   const shift = { x: 0, y: 0 };
 
   function resize() {
     width = style.heroOnly ? canvas.clientWidth : window.innerWidth;
     height = style.heroOnly ? canvas.clientHeight : window.innerHeight;
-    aspect = width / height;
+    // The canvas can continue behind Safari's toolbar. Compose for the
+    // unobstructed area, then draw the extra rows below that same shot.
+    frameHeight = Math.min(height, window.innerHeight);
+    aspect = width / frameHeight;
     renderer.setSize(width, height, false);
     if (lens) lens.resize(canvas.width, canvas.height);
     if (reflection) resizeReflection(reflection, canvas.width, canvas.height);
@@ -222,8 +226,15 @@ export function createScene(canvas) {
     hero.position.fromArray(shot.position);
     hero.target.fromArray(shot.target);
     [shift.x, shift.y] = shot.shift;
-    // Leave room for the name and Listen row above the keyboard on short phones.
-    if (shot.minCenterY) shift.y = Math.max(shift.y, shot.minCenterY / height - 0.5);
+    // The calling card scales the type with the screen, so its keys can
+    // stay at the same fraction of the frame even on a short phone.
+    if (!style.heroOnly && shot.minCenterY) shift.y = Math.max(shift.y, shot.minCenterY / height - 0.5);
+    if (style.heroOnly && style.camera === "threeQuarter" && aspect >= 1) {
+      // On a rotated phone, lift the keys toward the open space beside the name.
+      const lift = 0.05 * (1 - THREE.MathUtils.smoothstep(frameHeight, 360, 640));
+      shift.x += lift;
+      shift.y -= lift;
+    }
     if (city && style.city) {
       const phone = width <= 720 && aspect < 1;
       if (phone) shift.y = Math.max(0.28, Math.min(0.4, 550 / height - 0.5));
@@ -431,9 +442,9 @@ export function createScene(canvas) {
     const weave = motion ? style.weave * 1.6 : 0;
     camera.setViewOffset(
       width,
-      height,
+      frameHeight,
       -shift.x * (1 - p) * width + (Math.random() - 0.5) * weave,
-      -shift.y * (1 - p) * height + (Math.random() - 0.5) * weave,
+      -shift.y * (1 - p) * frameHeight + (Math.random() - 0.5) * weave,
       width,
       height
     );

@@ -12,14 +12,17 @@ main[data-liner] {
   color: var(--stock);
 }
 
-[data-liner] :is(.live, .contact) {
+[data-liner] :is(.live, .contact, .foot) {
   position: relative;
   isolation: isolate;
+}
+
+[data-liner] :is(.live, .contact) {
   padding: clamp(4rem, 7vw, 7.5rem) var(--inset);
   gap: clamp(3rem, 8vw, 8rem);
 }
 
-[data-liner] :is(.live, .contact)::before {
+[data-liner] :is(.live, .contact, .foot)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -208,9 +211,14 @@ main[data-liner] {
 [data-liner] .contact p { color: #d0cdc6; max-width: 42ch; line-height: 1.42; }
 
 [data-liner] .foot {
-  margin: 0 var(--inset);
-  padding-block: 1.4rem;
-  color: #bbb8b0;
+  border: 0;
+  padding: 0 var(--inset);
+  color: #d0cdc6;
+}
+
+[data-liner] .foot p {
+  border-top: 1px solid var(--line);
+  padding-block: 1.4rem max(1.4rem, env(safe-area-inset-bottom));
 }
 
 /* Keep the dates on the same sheet as Live. No sheet or rules when empty. */
