@@ -6,6 +6,7 @@
     "start": "elm-pages dev",
     "build": "elm-pages build",
     "noir": "vite experiments/noir",
+    "noir:build": "vite build experiments/noir --base /noir/ --outDir ../../dist/noir --emptyOutDir",
     "noir:test": "node --test experiments/noir/src/"
   },
   "devDependencies": {
