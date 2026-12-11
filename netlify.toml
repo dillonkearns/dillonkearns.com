@@ -3,12 +3,9 @@
   publish = "dist/"
   command = "export ELM_HOME=\"$NETLIFY_BUILD_BASE/cache/elm\" && npm install && npm run build"
 
-# Previews and branch deploys also publish the 3D noir experiment at /noir/.
+# Deploy previews also publish the 3D noir experiment at /noir/.
 # Production builds only the Elm site.
 [context.deploy-preview]
-  command = "export ELM_HOME=\"$NETLIFY_BUILD_BASE/cache/elm\" && npm install && npm run build && npm run noir:build"
-
-[context.branch-deploy]
   command = "export ELM_HOME=\"$NETLIFY_BUILD_BASE/cache/elm\" && npm install && npm run build && npm run noir:build"
 
 [dev]
