@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#05080d" />
+    <title>Dillon Kearns, jazz pianist</title>
+    <meta name="description" content="Dillon Kearns is a jazz pianist in Santa Barbara. Listen, watch live clips, and get in touch." />
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <!-- Highlight glow: a blurred copy of the bright parts of the scene, laid back over it. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="halation" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="blurred" />
+        <feColorMatrix id="halation-strength" in="blurred" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 0" result="glow" />
+        <feBlend in="SourceGraphic" in2="glow" mode="screen" />
+      </filter>
+    </svg>
+
+    <header class="hero" id="top">
+      <div class="hero__name">
+        <h1>Dillon<br /><span>Kearns</span></h1>
+        <p class="hero__role">Jazz pianist, Santa Barbara</p>
+
+        <div class="hero__listen">
+          <button id="listen" class="listen" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.25" />
+              <path class="listen__play" d="M10 7.75v8.5L16.5 12z" fill="currentColor" />
+              <g class="listen__bars" fill="currentColor">
+                <rect x="7.4" y="9" width="1.6" height="6" />
+                <rect x="11.2" y="6.5" width="1.6" height="11" />
+                <rect x="15" y="9.5" width="1.6" height="5" />
+              </g>
+            </svg>
+            <span data-label>Listen</span>
+          </button>
+          <button id="focus" class="listen" type="button" hidden>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <circle cx="12" cy="12" r="11" stroke-dasharray="14.3 3" transform="rotate(8 12 12)" />
+              <circle cx="12" cy="12" r="5" />
+            </svg>
+            <span data-label>Pull focus</span>
+          </button>
+          <p class="hero__note">Placeholder sketch, computer-generated. My own performances are going in next.</p>
+        </div>
+      </div>
+
+      <nav class="hero__links" aria-label="On this page">
+        <a href="#live">Live clips</a>
+        <a href="#contact">Get in touch</a>
+      </nav>
+    </header>
+
+    <main>
+      <section id="live" class="live">
+        <div class="live__text">
+          <h2>Live</h2>
+          <div class="billing">
+            <a href="https://soirnoirjazz.com/" target="_blank" rel="noopener">Soir Noir</a>
+            <p>Brandon Kinalele <span>&amp; Dillon Kearns</span></p>
+          </div>
+          <ul class="links">
+            <li><a href="https://www.youtube.com/@DillonKearns" target="_blank" rel="noopener">YouTube</a></li>
+            <li><a href="https://instagram.com/dillonkearns" target="_blank" rel="noopener">Instagram</a></li>
+          </ul>
+        </div>
+        <div class="live__clip">
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/9wXe_-JZu5A"
+            title="Soir Noir live with Brandon Kinalele and Dillon Kearns"
+            loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+          ></iframe>
+        </div>
+      </section>
+
+      <section id="contact" class="contact">
+        <div class="contact__body">
+          <h2>Get in touch</h2>
+          <div class="contact__ways">
+            <div>
+              <h3>Booking</h3>
+              <p>I play solo piano and lead jazz groups at private events, restaurants, bars and wineries around Santa Barbara.</p>
+            </div>
+            <div>
+              <h3>Musicians</h3>
+              <p>Looking for a pianist for a session, a gig or a new project? Tell me what you&rsquo;re working on.</p>
+            </div>
+          </div>
+          <a class="contact__email" href="mailto:dillon@dillonkearns.com">dillon@dillonkearns.com</a>
+        </div>
+        <img
+          class="contact__photo"
+          src="https://res.cloudinary.com/dillonkearns/image/upload/c_fill,ar_4:5,g_face,w_720,e_grayscale,f_auto,q_auto/v1742066379/hero-color_oh0rng.jpg"
+          srcset="https://res.cloudinary.com/dillonkearns/image/upload/c_fill,ar_4:5,g_face,w_720,e_grayscale,f_auto,q_auto/v1742066379/hero-color_oh0rng.jpg 720w, https://res.cloudinary.com/dillonkearns/image/upload/c_fill,ar_4:5,g_face,w_1200,e_grayscale,f_auto,q_auto/v1742066379/hero-color_oh0rng.jpg 1200w"
+          sizes="(max-width: 720px) 60vw, 24rem"
+          width="720"
+          height="900"
+          loading="lazy"
+          alt="Dillon Kearns"
+        />
+      </section>
+
+      <footer class="foot">
+        <p>&copy; 2026 Dillon Kearns</p>
+      </footer>
+    </main>
+
+  </body>
+</html>
